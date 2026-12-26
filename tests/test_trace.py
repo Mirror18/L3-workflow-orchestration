@@ -65,12 +65,12 @@ def test_append_multiple_events_and_filter(trace_writer: TraceWriter) -> None:
     """多次追加写入保持独立 trace_id，可按 trace_id 过滤读取。"""
     trace_a = "tr_aaaaaaaaaaaaaaaa"
     trace_b = "tr_bbbbbbbbbbbbbbbb"
-    trace_writer.workflow_run(run_id="run_a", status="RUNNING", trace_id=trace_a)
-    trace_writer.workflow_step(
+    trace_writer.write_workflow_run(run_id="run_a", status="RUNNING", trace_id=trace_a)
+    trace_writer.write_workflow_step(
         run_id="run_a", step_id="s1", step_type="llm", status="ok",
         trace_id=trace_a, span_id="sp_aaaa000000000001", attempt=0, latency_ms=5,
     )
-    trace_writer.workflow_run(run_id="run_b", status="COMPLETED", trace_id=trace_b)
+    trace_writer.write_workflow_run(run_id="run_b", status="COMPLETED", trace_id=trace_b)
 
     assert len(trace_writer.read_events()) == 3
     events_a = trace_writer.read_events(trace_id=trace_a)
@@ -81,7 +81,7 @@ def test_append_multiple_events_and_filter(trace_writer: TraceWriter) -> None:
 
 def test_approval_event_and_parent_link(trace_writer: TraceWriter) -> None:
     """approval 事件记录决策与父 span 关联。"""
-    event = trace_writer.approval(
+    event = trace_writer.write_approval(
         run_id="run_x", step_id="approve_gate", decision="approve",
         trace_id="tr_0123456789abcdef", parent_id="sp_parent00000001",
         comment="looks good",
@@ -101,6 +101,6 @@ def test_invalid_kind_rejected(trace_writer: TraceWriter) -> None:
 def test_trace_dir_created_under_tmp(tmp_path: Path) -> None:
     """Trace 目录自动创建并落在指定目录下。"""
     writer = TraceWriter(tmp_path / "nested" / "traces")
-    writer.workflow_run(run_id="run_1", status="RUNNING")
+    writer.write_workflow_run(run_id="run_1", status="RUNNING")
     assert writer.path.exists()
     assert writer.path.parent == tmp_path / "nested" / "traces"

@@ -43,6 +43,7 @@ class Settings(BaseModel):
     database_url: str = Field(default=DEFAULT_DB_URL, description="存储连接串")
     gateway_url: str = Field(default=DEFAULT_GATEWAY_URL, description="L1 模型网关 URL")
     gateway_key: str | None = Field(default=None, description="L1 鉴权 Key")
+    default_model: str = Field(default="gpt-4o-mini", description="LLM 步骤默认模型名")
     agent_url: str = Field(default=DEFAULT_AGENT_URL, description="L2 Agent 运行时 URL")
     trace_dir: str = Field(default=DEFAULT_TRACE_DIR, description="Trace JSONL 输出目录")
     request_timeout_seconds: float = Field(default=60.0, gt=0, description="HTTP 调用超时秒数")
@@ -90,6 +91,7 @@ _TOML_ENV_KEYS = {
     "database_url": "DATABASE_URL",
     "gateway_url": "AICODING_GATEWAY_URL",
     "gateway_key": "AICODING_GATEWAY_KEY",
+    "default_model": "AICODING_DEFAULT_MODEL",
     "agent_url": "AICODING_AGENT_URL",
     "trace_dir": "AICODING_TRACE_DIR",
     "request_timeout_seconds": "AICODING_REQUEST_TIMEOUT_SECONDS",

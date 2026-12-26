@@ -78,22 +78,22 @@
 构建工作流 DSL 加载校验器、表达式求值器、幂等管理器以及基础步骤执行器。
 
 ### 任务清单
-- [ ] **DSL 解析与校验** (`workflow_engine/parser/`)：
+- [x] **DSL 解析与校验** (`workflow_engine/parser/`)：
   - `yaml_parser.py`：解析 YAML/JSON，自动转换变量引用；DAG 依赖拓扑校验与循环依赖检测；
   - `expression.py`：受限安全 AST 表达式求值，用于条件跳转判定（禁止 `eval`，只允许比较与逻辑运算）。
-- [ ] **幂等管理器** (`workflow_engine/idempotency/manager.py`)：
+- [x] **幂等管理器** (`workflow_engine/idempotency/manager.py`)：
   - 幂等键生成规则（结合 `run_id`、`step_id` 与参数摘要）；
   - 键状态管理（`PENDING`、`COMPLETED`、`FAILED`）；
   - 缓存已有步骤执行结果，防止相同操作多次产生副作用。
-- [ ] **步骤执行器基类与环境** (`workflow_engine/steps/base.py`)：
+- [x] **步骤执行器基类与环境** (`workflow_engine/steps/base.py`)：
   - 定义 `StepContext`（包含当前全局变量、上游步骤输出、trace 标识等）；
   - 定义 `StepExecutor` 异步协议接口 `async def execute(context: StepContext) -> StepOutput`。
-- [ ] **各类具体步骤实现**：
+- [x] **各类具体步骤实现**：
   - `llm_step.py`：调用 L1 模型网关（`/v1/chat/completions`）；
   - `tool_step.py`：本地工具或 HTTP 工具执行，集成幂等拦截机制；
   - `agent_step.py`：调用 L2 Agent 运行时（`/v1/runs`），传递 trace_id 与任务参数；
   - `condition_step.py`：计算条件表达式，决定下一跳目标步骤（`next_step`）。
-- [ ] **测试覆盖**：
+- [x] **测试覆盖**：
   - `tests/test_parser.py`：合法 YAML 解析、非法结构报错、循环依赖检测；
   - `tests/test_expression.py`：常见条件表达式的安全求值单测；
   - `tests/test_idempotency.py`：重复调用时幂等命中与缓存返回校验；

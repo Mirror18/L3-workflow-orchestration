@@ -10,7 +10,7 @@
 |---|---|:---:|:---:|:---:|
 | **P0** | 架构制定与工程初始化 | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
 | **P1** | 基础设施与存储持久化层 | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
-| **P2** | 工作流 DSL 解析与步骤体系 | ⏳ 待开始 | - | - |
+| **P2** | 工作流 DSL 解析与步骤体系 | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
 | **P3** | 核心状态机驱动与人工审批 (HITL) | ⏳ 待开始 | - | - |
 | **P4** | Durable 断点恢复与并发步骤 | ⏳ 待开始 | - | - |
 | **P5** | Cron 调度器、REST API 与 CLI | ⏳ 待开始 | - | - |
@@ -20,7 +20,7 @@
 
 ## 当前活跃上下文
 
-- **当前阶段**：P1 完成，准备进入 P2（工作流 DSL 解析、步骤体系与幂等机制）
+- **当前阶段**：P2 完成，准备进入 P3（核心状态机驱动与人工审批 HITL）
 - **已完成项**：
   - [x] 完成 `ARCHITECTURE.md`（代码架构规范、模块划分、单向依赖拓扑、核心设计机制）
   - [x] 完成 `CONVENTIONS.md`（开发规范、测试要求、提交准则与各阶段 DoD）
@@ -36,4 +36,10 @@
   - [x] `workflow_engine/store/`（base 抽象 + SQLite + PostgreSQL + 工厂）
   - [x] `tests/`：test_config / test_trace / test_store（28 passed, 1 skipped）
   - [x] 阶段报告 `docs/phase-reports/P1-基础设施与存储.md`
-- **下一步**：启动 P2 阶段（DSL 解析与校验、安全表达式求值、幂等管理器、基础步骤执行器）。
+- **P2 新增交付**：
+  - [x] `parser/`：expression（受限 AST）、template（模板变量）、yaml_parser（解析/校验/循环检测）
+  - [x] `idempotency/manager.py`：键生成、PENDING/COMPLETED/FAILED、结果缓存
+  - [x] `steps/`：base + llm/agent/tool/condition 执行器与注册表
+  - [x] 测试 test_parser/test_expression/test_idempotency/test_steps（94 passed, 1 skipped）
+  - [x] 阶段报告 `docs/phase-reports/P2-DSL解析与步骤体系.md`
+- **下一步**：启动 P3 阶段（状态机守卫、approval_step、executor、service 门面）。

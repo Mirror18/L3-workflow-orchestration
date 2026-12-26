@@ -90,7 +90,7 @@ class TraceWriter:
             handle.write(json.dumps(event, ensure_ascii=False) + "\n")
         return event
 
-    def workflow_run(self, *, run_id: str, status: str, trace_id: str | None = None,
+    def write_workflow_run(self, *, run_id: str, status: str, trace_id: str | None = None,
                      latency_ms: int = 0, error: str | None = None,
                      attrs: dict[str, Any] | None = None) -> dict[str, Any]:
         """写入 `workflow_run` 事件（工作流启动/结束）。"""
@@ -106,7 +106,7 @@ class TraceWriter:
             attrs=payload,
         )
 
-    def workflow_step(self, *, run_id: str, step_id: str, step_type: str, status: str,
+    def write_workflow_step(self, *, run_id: str, step_id: str, step_type: str, status: str,
                       trace_id: str | None = None, parent_id: str | None = None,
                       span_id: str | None = None, attempt: int = 0, latency_ms: int = 0,
                       error: str | None = None, model: str | None = None,
@@ -135,7 +135,7 @@ class TraceWriter:
             attrs=payload,
         )
 
-    def approval(self, *, run_id: str, step_id: str, decision: str | None,
+    def write_approval(self, *, run_id: str, step_id: str, decision: str | None,
                  trace_id: str | None = None, parent_id: str | None = None,
                  latency_ms: int = 0, status: str = "ok",
                  comment: str | None = None) -> dict[str, Any]:
