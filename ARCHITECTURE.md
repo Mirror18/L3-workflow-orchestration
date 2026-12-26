@@ -185,12 +185,17 @@ StepRun 状态流转：
 
 ### 核心表结构
 
+完整的 6 表双 DDL（SQLite `TEXT`/`INTEGER` 与 PostgreSQL `JSONB`/`BOOLEAN` 对照）、
+索引现状、字段枚举与 Checkpoint 事务语义见 [`docs/reference/database-schema.md`](docs/reference/database-schema.md)。
+
 1. `workflows`：`id`, `name`, `version`, `spec_json`, `created_at`, `updated_at`
-2. `workflow_runs`：`run_id`, `workflow_id`, `status`, `context_json`, `error`, `trace_id`, `started_at`, `finished_at`
-3. `step_runs`：`step_run_id`, `run_id`, `step_id`, `step_type`, `status`, `attempt`, `input_json`, `output_json`, `error`, `started_at`, `finished_at`
-4. `approvals`：`approval_id`, `run_id`, `step_id`, `decision`, `comment`, `approver`, `created_at`, `resolved_at`
-5. `idempotency_records`：`idempotency_key`, `run_id`, `step_id`, `status`, `output_json`, `created_at`, `expires_at`
-6. `schedules`：`schedule_id`, `workflow_id`, `cron_expr`, `is_active`, `last_run_at`, `next_run_at`, `created_at`
+2. `workflow_runs`：`run_id`, `workflow_id`, `workflow_name`, `status`, `context_json`, `current_step`, `error`, `trace_id`, `spec_json`, `created_at`, `started_at`, `finished_at`
+3. `step_runs`：`step_run_id`, `run_id`, `step_id`, `step_type`, `status`, `attempt`, `input_json`, `output_json`, `error`, `next_step`, `started_at`, `finished_at`
+4. `approvals`：`approval_id`, `run_id`, `step_id`, `title`, `prompt`, `payload_json`, `decision`, `comment`, `approver`, `created_at`, `resolved_at`
+5. `idempotency_records`：`idempotency_key`, `run_id`, `step_id`, `status`, `output_json`, `error`, `created_at`, `expires_at`
+6. `schedules`：`schedule_id`, `workflow_id`, `cron_expr`, `is_active`, `input_json`, `last_run_at`, `next_run_at`, `created_at`
+
+索引：仅 `idx_step_runs_run(step_runs.run_id)`。
 
 ---
 
