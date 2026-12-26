@@ -143,21 +143,21 @@
 实现进程被 kill/崩溃后的断点恢复（Resume）机制，以及支持多分支简单并行。
 
 ### 任务清单
-- [ ] **断点恢复管理器** (`workflow_engine/engine/recovery.py`)：
+- [x] **断点恢复管理器** (`workflow_engine/engine/recovery.py`)：
   - 检测处于未完成状态的 `WorkflowRun`；
   - 恢复全局运行上下文（从已有步骤输出回填上下文）；
   - 跳过已经 `COMPLETED` / `SKIPPED` 的步骤；
   - 孤儿步骤（崩溃时处于 `RUNNING` 的步骤）重新评估或基于幂等键重拾；
   - 支持从失败状态人工介入重跑（retry failed step）。
-- [ ] **并行步骤执行器** (`workflow_engine/steps/parallel_step.py`)：
+- [x] **并行步骤执行器** (`workflow_engine/steps/parallel_step.py`)：
   - 支持 `parallel` 步骤类型，包含多个独立分支（branches）；
   - 使用 `asyncio.gather` 并发执行多个分支步骤；
   - 汇聚各分支执行结果并统一保存检查点。
-- [ ] **恢复测试集** (`tests/test_durable_recovery.py`)：
+- [x] **恢复测试集** (`tests/test_durable_recovery.py`)：
   - 模拟在第 2 步成功、第 3 步执行中时直接抛异常或模拟进程崩溃；
   - 重新初始化服务实例并触发 `resume(run_id)`；
   - **断言**：第 1、2 步不被重复执行，执行直接从第 3 步继续，最终工作流标记为完成。
-- [ ] **并行测试集** (`tests/test_parallel.py`)：
+- [x] **并行测试集** (`tests/test_parallel.py`)：
   - 验证多分支并发调度正确性及异常处理。
 
 ### 验收标准 (DoD)

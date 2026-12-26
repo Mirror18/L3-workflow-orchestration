@@ -16,6 +16,7 @@ from workflow_engine.steps.base import (
 )
 from workflow_engine.steps.condition_step import ConditionStepExecutor
 from workflow_engine.steps.llm_step import LLMStepExecutor
+from workflow_engine.steps.parallel_step import ParallelStepExecutor
 from workflow_engine.steps.tool_step import ToolStepExecutor
 
 
@@ -26,6 +27,7 @@ def register_builtin_executors() -> None:
     register_executor(StepType.TOOL, ToolStepExecutor)
     register_executor(StepType.CONDITION, ConditionStepExecutor)
     register_executor(StepType.APPROVAL, ApprovalStepExecutor)
+    register_executor(StepType.PARALLEL, ParallelStepExecutor)
 
 
 register_builtin_executors()
@@ -36,6 +38,7 @@ __all__ = [
     "ApprovalStepExecutor",
     "ConditionStepExecutor",
     "LLMStepExecutor",
+    "ParallelStepExecutor",
     "NonRetryableStepError",
     "StepContext",
     "StepExecutionError",

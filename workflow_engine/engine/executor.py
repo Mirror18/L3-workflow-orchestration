@@ -26,6 +26,7 @@ from workflow_engine.steps.base import (
     StepExecutionError,
     get_executor_class,
 )
+from workflow_engine.steps.parallel_step import ParallelStepExecutor
 from workflow_engine.trace import TraceWriter, normalize_trace_id
 
 
@@ -69,9 +70,12 @@ class WorkflowExecutor:
         step_map = spec.step_map()
         existing_steps = await self.store.list_step_runs(run.run_id)
         completed: dict[str, StepRun] = {}
+        waiting_approval: dict[str, StepRun] = {}
         for record in existing_steps:
             if is_terminal_step(record.status):
                 completed[record.step_id] = record
+            elif record.status == StepStatus.WAITING_APPROVAL:
+                waiting_approval[record.step_id] = record
 
         if not resume:
             assert_run_transition(run.status, RunStatus.RUNNING)
@@ -122,6 +126,17 @@ class WorkflowExecutor:
                 current_step = self._resolve_next(spec, current_step, record.next_step)
                 run.current_step = current_step
                 continue
+
+            # 已有 WAITING_APPROVAL 且审批仍待决：保持挂起，不重复创建审批请求
+            if current_step in waiting_approval:
+                pending = await self.store.get_pending_approval(run.run_id, current_step)
+                if pending is not None:
+                    if run.status != RunStatus.SUSPENDED:
+                        assert_run_transition(run.status, RunStatus.SUSPENDED)
+                        run.status = RunStatus.SUSPENDED
+                    run.current_step = current_step
+                    await self.store.update_run(run)
+                    return run
 
             # 该步骤已有终态 FAILED 记录且没有可用重试，则视为阻塞
             pending_failure = next(
@@ -209,8 +224,10 @@ class WorkflowExecutor:
             executor_cls = get_executor_class(step.type)
             if step.type == StepType.TOOL:
                 executor = executor_cls(tools=self.tools or None)
-            elif step.type == StepType.PARALLEL and self.branch_runner is not None:
-                executor = executor_cls(branch_runner=self.branch_runner)
+            elif step.type == StepType.PARALLEL:
+                executor = ParallelStepExecutor(
+                    branch_runner=self._make_branch_runner(run, spec)
+                )
             else:
                 executor = executor_cls()
 
@@ -323,6 +340,84 @@ class WorkflowExecutor:
             run_id=run.run_id, status="failed", trace_id=run.trace_id, error=error,
             attrs={"workflow_id": run.workflow_id},
         )
+
+    # ---------------------------------------------------------------- branches
+
+    def _make_branch_runner(self, run: WorkflowRun, spec: WorkflowSpec) -> Any:
+        """构造并行分支执行回调（每个分支内步骤按序执行并落库）。"""
+
+        async def run_branch(branch: Any, parent_context: StepContext) -> dict[str, Any]:
+            results: dict[str, Any] = {}
+            for sub_step in branch.steps:
+                step_key = f"{branch.id}.{sub_step.id}"
+                sub_run = StepRun(
+                    run_id=run.run_id,
+                    step_id=step_key,
+                    step_type=sub_step.type.value,
+                    status=StepStatus.RUNNING,
+                    attempt=0,
+                    input_json={},
+                    started_at=utc_now_iso(),
+                )
+                await self.store.save_step_run(sub_run)
+
+                variables = dict(parent_context.variables) or {}
+                variables["steps"] = dict(run.context.get("steps") or {})
+                variables["inputs"] = dict(run.context.get("inputs") or {})
+                from workflow_engine.parser.template import render_mapping
+
+                rendered_input = (
+                    render_mapping(sub_step.input, variables) if sub_step.input else {}
+                )
+                rendered_params = (
+                    render_mapping(sub_step.params, variables) if sub_step.params else {}
+                )
+                effective_step = sub_step.model_copy(
+                    update={"params": rendered_params}
+                )
+                sub_context = StepContext(
+                    run_id=run.run_id,
+                    step_id=step_key,
+                    spec=effective_step,
+                    input_data=rendered_input,
+                    variables=variables,
+                    attempt=0,
+                    trace_id=normalize_trace_id(run.trace_id),
+                    span_id=new_span_id(),
+                    parent_id=parent_context.span_id or None,
+                    settings=self.settings,
+                    trace_writer=self.trace_writer,
+                    idempotency_manager=self.idempotency_manager,
+                )
+                sub_executor_cls = get_executor_class(sub_step.type)
+                if sub_step.type == StepType.TOOL:
+                    sub_executor = sub_executor_cls(tools=self.tools or None)
+                else:
+                    sub_executor = sub_executor_cls()
+                try:
+                    output: StepOutput = await sub_executor.execute(sub_context)
+                except Exception as exc:  # noqa: BLE001 - 分支失败由 gather 统一处理
+                    sub_run.status = StepStatus.FAILED
+                    sub_run.error = str(exc)
+                    sub_run.finished_at = utc_now_iso()
+                    await self.store.save_step_run(sub_run)
+                    raise StepExecutionError(
+                        f"分支 {branch.id} 步骤 {sub_step.id} 失败: {exc}"
+                    ) from exc
+
+                sub_run.status = StepStatus.COMPLETED
+                sub_run.output_json = dict(output.output or {})
+                sub_run.finished_at = utc_now_iso()
+                await self.store.save_step_run(sub_run)
+                results[sub_step.id] = dict(output.output or {})
+                run.context.setdefault("steps", {})[step_key] = {
+                    "output": dict(output.output or {}),
+                    "status": StepStatus.COMPLETED.value,
+                }
+            await self.store.checkpoint(run, None)
+            return results
+
+        return run_branch
 
     # ---------------------------------------------------------------- helpers
 
