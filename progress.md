@@ -11,7 +11,7 @@
 | **P0** | 架构制定与工程初始化 | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
 | **P1** | 基础设施与存储持久化层 | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
 | **P2** | 工作流 DSL 解析与步骤体系 | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
-| **P3** | 核心状态机驱动与人工审批 (HITL) | ⏳ 待开始 | - | - |
+| **P3** | 核心状态机驱动与人工审批 (HITL) | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
 | **P4** | Durable 断点恢复与并发步骤 | ⏳ 待开始 | - | - |
 | **P5** | Cron 调度器、REST API 与 CLI | ⏳ 待开始 | - | - |
 | **P6** | 综合验收、设计文档与串联打通 | ⏳ 待开始 | - | - |
@@ -20,7 +20,7 @@
 
 ## 当前活跃上下文
 
-- **当前阶段**：P2 完成，准备进入 P3（核心状态机驱动与人工审批 HITL）
+- **当前阶段**：P3 完成，准备进入 P4（Durable 断点恢复与并行步骤）
 - **已完成项**：
   - [x] 完成 `ARCHITECTURE.md`（代码架构规范、模块划分、单向依赖拓扑、核心设计机制）
   - [x] 完成 `CONVENTIONS.md`（开发规范、测试要求、提交准则与各阶段 DoD）
@@ -42,4 +42,11 @@
   - [x] `steps/`：base + llm/agent/tool/condition 执行器与注册表
   - [x] 测试 test_parser/test_expression/test_idempotency/test_steps（94 passed, 1 skipped）
   - [x] 阶段报告 `docs/phase-reports/P2-DSL解析与步骤体系.md`
-- **下一步**：启动 P3 阶段（状态机守卫、approval_step、executor、service 门面）。
+- **P3 新增交付**：
+  - [x] `engine/state_machine.py`：工作流/步骤状态转换矩阵与守卫
+  - [x] `steps/approval_step.py`：审批挂起与决策消费
+  - [x] `engine/executor.py`：串行推进、原子 Checkpoint、重试退避、审批挂起
+  - [x] `engine/service.py`：注册/启动/审批/恢复/取消/详情/导出
+  - [x] 测试 test_state_machine/test_executor/test_approval/test_retry（152 passed）
+  - [x] 阶段报告 `docs/phase-reports/P3-状态机与人工审批.md`
+- **下一步**：启动 P4 阶段（recovery 断点恢复、parallel_step 并行分支与恢复测试集）。

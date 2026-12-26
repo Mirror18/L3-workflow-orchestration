@@ -111,21 +111,21 @@
 实现工作流步进执行驱动器、状态转移守卫、重试退避机制与人工审批挂起流程。
 
 ### 任务清单
-- [ ] **状态机守卫** (`workflow_engine/engine/state_machine.py`)：
+- [x] **状态机守卫** (`workflow_engine/engine/state_machine.py`)：
   - 严格定义工作流状态（`PENDING/RUNNING/SUSPENDED/COMPLETED/FAILED/CANCELLED`）转换矩阵；
   - 严格定义步骤状态（`PENDING/RUNNING/WAITING_APPROVAL/COMPLETED/FAILED/SKIPPED`）转换矩阵。
-- [ ] **人工审批步骤** (`workflow_engine/steps/approval_step.py`)：
+- [x] **人工审批步骤** (`workflow_engine/steps/approval_step.py`)：
   - 触发审批时，生成 `ApprovalRequest`，挂起当前运行（置为 `SUSPENDED` / `WAITING_APPROVAL`）；
   - 接收外部审批决定（`approve` / `reject`），若 approve 则完成该步骤并继续，若 reject 则走拒绝分支或失败。
-- [ ] **执行引擎与驱动器** (`workflow_engine/engine/executor.py`)：
+- [x] **执行引擎与驱动器** (`workflow_engine/engine/executor.py`)：
   - 步骤串行推进：拓扑排序或显式 `next` 跳转；
   - 步骤前/后原子 Checkpoint 落库；
   - 异常捕获与重试机制（支持固定退避与指数退避，超出 `max_retries` 标记为 `FAILED`）；
   - 遇到 `approval` 步骤时自动保存状态并退出执行循环。
-- [ ] **工作流服务门面** (`workflow_engine/engine/service.py`)：
+- [x] **工作流服务门面** (`workflow_engine/engine/service.py`)：
   - 聚合 `WorkflowStore`, `TraceWriter`, `WorkflowExecutor`；
   - 提供注册工作流、启动运行、提交审批、查询状态等顶层 API。
-- [ ] **测试覆盖**：
+- [x] **测试覆盖**：
   - `tests/test_state_machine.py`：合法流转通过，非法流转抛异常；
   - `tests/test_executor.py`：从头到尾完成一个 3 步工作流；
   - `tests/test_approval.py`：验证执行到审批步骤时挂起；提交 approve 成功继续完成；提交 reject 成功触发拒绝分支；
