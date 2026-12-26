@@ -1,0 +1,85 @@
+"""FastAPI 应用工厂：生命周期管理、/healthz、路由挂载与统一错误处理。"""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, Request
+
+from workflow_engine.api import approvals, errors, runs, schedules, workflows
+from workflow_engine.config import Settings, load_settings
+from workflow_engine.engine.service import WorkflowService
+from workflow_engine.scheduler.cron import CronScheduler
+
+
+def create_app(settings: Settings | None = None, *,
+               service: WorkflowService | None = None,
+               scheduler: CronScheduler | None = None,
+               run_scheduler_loop: bool = False) -> FastAPI:
+    """创建 FastAPI 应用。
+
+    Args:
+        settings: 运行配置（缺省从环境变量加载）。
+        service: 可选注入的 `WorkflowService`（测试用）。
+        scheduler: 可选注入的 `CronScheduler`。
+        run_scheduler_loop: 是否在 lifespan 中启动后台 cron 轮询任务。
+
+    Returns:
+        配置完成的 `FastAPI` 实例。
+    """
+    resolved_settings = settings or load_settings()
+    app_service = service or WorkflowService(settings=resolved_settings)
+    app_scheduler = scheduler or CronScheduler(
+        app_service.store, trigger=lambda wf_id, inputs: app_service.start_run(
+            wf_id, inputs=inputs
+        )
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        await app_service.initialize()
+        if run_scheduler_loop:
+            await app_scheduler.start()
+        try:
+            yield
+        finally:
+            if run_scheduler_loop:
+                await app_scheduler.stop()
+            if service is None:
+                await app_service.close()
+
+    app = FastAPI(
+        title="L3 工作流编排引擎",
+        version="0.1.0",
+        description="Durable、可恢复、可审批的工作流编排服务（:8300）",
+        lifespan=lifespan,
+    )
+    app.state.settings = resolved_settings
+    app.state.service = app_service
+    app.state.scheduler = app_scheduler
+
+    @app.get("/healthz", tags=["health"])
+    async def healthz() -> dict[str, Any]:
+        """健康检查：返回 200 与当前存储状态。"""
+        info = await app_service.health()
+        return {"status": "ok", **info}
+
+    @app.exception_handler(Exception)
+    async def _unhandled(request: Request, exc: Exception):
+        return errors.error_response(500, str(exc), error_type="internal_error",
+                                     code="internal_error")
+
+    app.include_router(workflows.router)
+    app.include_router(runs.router)
+    app.include_router(approvals.router)
+    app.include_router(schedules.router)
+    return app
+
+
+def create_app_from_env(**kwargs: Any) -> FastAPI:
+    """按当前环境变量创建应用（供 uvicorn/CLI 使用）。"""
+    return create_app(load_settings(), **kwargs)
+
+
+__all__ = ["create_app", "create_app_from_env"]

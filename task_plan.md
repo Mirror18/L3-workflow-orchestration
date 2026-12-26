@@ -172,23 +172,23 @@
 完成对外接口层交付：8300 端口 REST API、命令行工具 `wf`、以及基于 cron 表达式的定时任务。
 
 ### 任务清单
-- [ ] **Cron 调度器** (`workflow_engine/scheduler/cron.py`)：
+- [x] **Cron 调度器** (`workflow_engine/scheduler/cron.py`)：
   - 基于 `croniter` 实现调度计划计算与定时触发驱动；
   - 支持注册、激活、暂停定时任务。
-- [ ] **FastAPI 接口层** (`workflow_engine/api/`)：
+- [x] **FastAPI 接口层** (`workflow_engine/api/`)：
   - `app.py`：FastAPI 应用构建、生命周期管理、`GET /healthz`；
   - `workflows.py`：`POST /v1/workflows`、`GET /v1/workflows`；
   - `runs.py`：`POST /v1/workflows/{id}/runs`、`GET /v1/runs/{run_id}`、`GET /v1/runs/{run_id}/export`；
   - `approvals.py`：`POST /v1/runs/{run_id}/approvals/{step_id}`；
   - `schedules.py`：`POST /v1/schedules`、`GET /v1/schedules`。
-- [ ] **命令行界面** (`workflow_engine/cli.py` & `__main__.py`)：
+- [x] **命令行界面** (`workflow_engine/cli.py` & `__main__.py`)：
   - `wf check`：环境检查（数据库连接、L1/L2 可达性校验）；
   - `wf run <workflow.yaml>`：本地运行工作流并打印执行轨迹；
   - `wf serve`：启动 8300 端口 HTTP API 服务；
   - `wf resume <run_id>`：断点续跑指定运行实例；
   - `wf approve <run_id> <step_id> --decision approve|reject`：命令行处理审批；
   - `wf export <run_id>`：导出执行明细。
-- [ ] **测试覆盖**：
+- [x] **测试覆盖**：
   - `tests/test_api.py`：使用 FastAPI TestClient 全量测试 API 接口、状态码与异常响应；
   - `tests/test_cli.py`：测试 CLI 命令调用；
   - `tests/test_scheduler.py`：测试 Cron 计划解析与触发记录。

@@ -1,0 +1,92 @@
+"""运行 API：触发运行、查询详情、导出执行记录与列出运行。"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Request
+
+from workflow_engine.api.errors import bad_request, not_found
+from workflow_engine.store.base import NotFoundError
+
+router = APIRouter(tags=["runs"])
+
+
+def _service(request: Request) -> Any:
+    return request.app.state.service
+
+
+@router.post("/v1/workflows/{workflow_id}/runs")
+async def start_run(workflow_id: str, request: Request) -> Any:
+    """触发工作流运行；请求体可包含 `inputs` 与可选 `trace_id`。"""
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001 - 允许空请求体
+        body = {}
+    if body is None:
+        body = {}
+    if not isinstance(body, dict):
+        return bad_request("请求体必须是 JSON 对象")
+    inputs = body.get("inputs") or {}
+    if not isinstance(inputs, dict):
+        return bad_request("inputs 必须是对象")
+
+    service = _service(request)
+    trace_id = body.get("trace_id") or request.headers.get("X-Trace-Id")
+    try:
+        run = await service.start_run(workflow_id, inputs=inputs, trace_id=trace_id)
+    except NotFoundError as exc:
+        return not_found(str(exc))
+    except Exception as exc:  # noqa: BLE001
+        return bad_request(str(exc))
+
+    return {
+        "run_id": run.run_id,
+        "workflow_id": run.workflow_id,
+        "status": run.status.value,
+        "trace_id": run.trace_id,
+        "current_step": run.current_step,
+    }
+
+
+@router.get("/v1/runs")
+async def list_runs(request: Request, status: str | None = None,
+                    workflow_id: str | None = None) -> Any:
+    """列出运行实例（可按状态与工作流过滤）。"""
+    service = _service(request)
+    runs = await service.list_runs(status=status, workflow_id=workflow_id)
+    return {"runs": [run.model_dump(mode="json") for run in runs]}
+
+
+@router.get("/v1/runs/{run_id}")
+async def get_run(run_id: str, request: Request) -> Any:
+    """查询运行详情：状态、每步输入输出与当前等待的审批。"""
+    service = _service(request)
+    try:
+        return await service.run_detail(run_id)
+    except NotFoundError as exc:
+        return not_found(str(exc))
+
+
+@router.get("/v1/runs/{run_id}/export")
+async def export_run(run_id: str, request: Request) -> Any:
+    """导出运行全量执行明细（运行 + 步骤 + 审批 + 时间戳）。"""
+    service = _service(request)
+    try:
+        return await service.export_run(run_id)
+    except NotFoundError as exc:
+        return not_found(str(exc))
+
+
+@router.post("/v1/runs/{run_id}/resume")
+async def resume_run(run_id: str, request: Request) -> Any:
+    """断点续跑指定运行实例。"""
+    service = _service(request)
+    try:
+        run = await service.resume(run_id)
+    except NotFoundError as exc:
+        return not_found(str(exc))
+    except Exception as exc:  # noqa: BLE001
+        return bad_request(str(exc))
+    return {"run_id": run.run_id, "status": run.status.value,
+            "current_step": run.current_step}
