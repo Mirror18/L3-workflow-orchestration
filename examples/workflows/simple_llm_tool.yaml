@@ -1,0 +1,38 @@
+name: simple_llm_tool
+version: "1"
+description: LLM 调用 + 工具调用工作流
+metadata:
+  tags: [demo, llm, tool]
+
+steps:
+  - id: plan
+    type: tool
+    name: 准备问题
+    params:
+      tool: echo
+      args:
+        topic: "{{ inputs.topic }}"
+        strict: "{{ inputs.strict }}"
+
+  - id: ask_llm
+    type: llm
+    name: 生成回答
+    params:
+      system: "你是简洁的助手，只回答一句话。"
+      prompt: "请用一句话解释：{{ steps.plan.output.echo.topic }}"
+      temperature: 0.2
+      max_tokens: 200
+    retry:
+      max_retries: 2
+      backoff: exponential
+      backoff_seconds: 1
+    timeout_seconds: 60
+
+  - id: format_result
+    type: tool
+    name: 整理输出
+    params:
+      tool: echo
+      args:
+        answer: "{{ steps.ask_llm.output.content }}"
+        model: "{{ steps.ask_llm.output.model }}"

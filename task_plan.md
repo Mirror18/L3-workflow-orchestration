@@ -205,21 +205,21 @@
 完成核心设计文档，完善示例用例，执行全量端到端验收与真实/Mock 串联冒烟。
 
 ### 任务清单
-- [ ] **交付核心设计文档**：
+- [x] **交付核心设计文档**：
   - `docs/explanation/state-machine.md`（状态机设计、恢复逻辑）；
   - `docs/explanation/persistence.md`（持久化模型、Checkpoint 机制）；
   - `docs/explanation/idempotency.md`（幂等设计、副作用隔离）；
   - `docs/reference/workflow-spec.md`（工作流定义 DSL 完整规范）；
   - `docs/config.example.toml`（配置全项示例）。
-- [ ] **示例工作流定义** (`examples/workflows/`)：
+- [x] **示例工作流定义** (`examples/workflows/`)：
   - `examples/workflows/simple_llm_tool.yaml`：LLM 调用 + 工具调用工作流；
   - `examples/workflows/hitl_approval.yaml`：带人工审批的人机协同工作流；
   - `examples/workflows/parallel_research.yaml`：多分支并行调研工作流；
   - `examples/workflows/durable_retry.yaml`：包含模拟失败与自动重试的工作流。
-- [ ] **综合验收与端到端测试** (`tests/test_e2e_integration.py`)：
+- [x] **综合验收与端到端测试** (`tests/test_e2e_integration.py`)：
   - 逐项核对 `BOUNDARY.md` 的 6 项验收标准（持久化、幂等、重试、审批、定时、记录）；
   - 输出验收证据到 `docs/project_report.md`。
-- [ ] **最终整理**：
+- [x] **最终整理**：
   - 更新 `README.md`，提供清晰的项目说明、快速启动指南与架构图；
   - 清理调试产物，确保 `git status` 干净，完成全阶段 Commit。
 

@@ -1,0 +1,46 @@
+name: hitl_approval
+version: "1"
+description: 带人工审批（HITL）的人机协同工作流
+metadata:
+  tags: [demo, hitl, approval]
+
+steps:
+  - id: prepare
+    type: tool
+    name: 准备发布信息
+    params:
+      tool: echo
+      args:
+        version: "{{ inputs.version }}"
+        change: "{{ inputs.change }}"
+
+  - id: review_gate
+    type: approval
+    name: 发布审批
+    description: 由人工确认是否允许发布
+    reject_target: rollback
+    params:
+      title: "发布审批：{{ inputs.version }}"
+      prompt: "变更内容：{{ steps.prepare.output.echo.change }}，是否允许发布?"
+      payload:
+        version: "{{ inputs.version }}"
+        change: "{{ steps.prepare.output.echo.change }}"
+
+  - id: deploy
+    type: tool
+    name: 执行发布
+    next: END
+    params:
+      tool: echo
+      args:
+        action: deploy
+        version: "{{ inputs.version }}"
+
+  - id: rollback
+    type: tool
+    name: 回滚
+    params:
+      tool: echo
+      args:
+        action: rollback
+        version: "{{ inputs.version }}"

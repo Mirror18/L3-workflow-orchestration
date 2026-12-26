@@ -14,13 +14,13 @@
 | **P3** | 核心状态机驱动与人工审批 (HITL) | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
 | **P4** | Durable 断点恢复与并发步骤 | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
 | **P5** | Cron 调度器、REST API 与 CLI | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
-| **P6** | 综合验收、设计文档与串联打通 | ⏳ 待开始 | - | - |
+| **P6** | 综合验收、设计文档与串联打通 | ✅ 已完成 | 2026-12-27 | 2026-12-27 |
 
 ---
 
 ## 当前活跃上下文
 
-- **当前阶段**：P5 完成，准备进入 P6（综合验收、设计文档与端到端串联）
+- **当前阶段**：P6 完成，MVP 全部阶段（P0–P6）交付完毕
 - **已完成项**：
   - [x] 完成 `ARCHITECTURE.md`（代码架构规范、模块划分、单向依赖拓扑、核心设计机制）
   - [x] 完成 `CONVENTIONS.md`（开发规范、测试要求、提交准则与各阶段 DoD）
@@ -61,4 +61,13 @@
   - [x] `cli.py` + `__main__.py`：check/run/serve/resume/approve/export
   - [x] 测试 test_api(16) / test_cli(13, 含真实起服) / test_scheduler(12)
   - [x] 阶段报告 `docs/phase-reports/P5-API与CLI.md`
-- **下一步**：启动 P6 阶段（4 篇核心设计文档、示例工作流、端到端验收与项目报告）。
+- **P6 新增交付**：
+  - [x] 设计文档：state-machine / persistence / idempotency / architecture-decisions
+  - [x] 参考文档：workflow-spec / api / cli / config / config.example.toml
+  - [x] 教程与操作指南：getting-started + 5 篇 how-to（各象限含 README 索引）
+  - [x] 示例工作流 4 个：simple_llm_tool / hitl_approval / parallel_research / durable_retry
+  - [x] `tests/test_e2e_integration.py`：BOUNDARY.md 7 项验收 + 串联冒烟（9 项）
+  - [x] `docs/project_report.md` 验收证据报告
+  - [x] 更新 README.md / findings.md / 各象限索引
+- **下一步**：移交 L4（:8300 接入）与 L5（评测目标）；后续迭代见
+  `docs/explanation/architecture-decisions.md` §6 演进路线。

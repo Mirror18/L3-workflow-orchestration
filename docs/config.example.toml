@@ -1,0 +1,59 @@
+# L3 工作流编排引擎 · 配置全项示例
+#
+# 加载方式（优先级：环境变量 > TOML > 内置默认值）：
+#   export AICODING_CONFIG=/path/to/config.toml
+# 或 CLI：wf serve（自动读取 AICODING_CONFIG）
+#
+# 对应实现：workflow_engine/config.py（Settings / load_settings）
+
+[server]
+# HTTP 服务监听地址（默认 127.0.0.1）
+host = "127.0.0.1"
+# HTTP 服务端口（默认 8300，契约端口）
+port = 8300
+# 单次运行最大步进次数，防止 next 循环导致死循环（默认 1000）
+max_steps_per_run = 1000
+
+[database]
+# 存储连接串。生产用 PostgreSQL；单测/本地用 SQLite。
+#   postgresql://user:pass@host:5432/workflow
+#   sqlite:///./data/workflow.db       （相对路径）
+#   sqlite://:memory:                  （内存库，仅供测试）
+# 默认 ./data/workflow.db
+url = "sqlite:///./data/workflow.db"
+
+[services]
+# L1 模型网关（OpenAI 兼容 base_url，默认 http://127.0.0.1:8100/v1）
+gateway_url = "http://127.0.0.1:8100/v1"
+# L1 鉴权 Key（AICODING_GATEWAY_KEY），可选；为 null 时不发 Authorization 头
+gateway_key = ""
+# L2 Agent 运行时（默认 http://127.0.0.1:8200）
+agent_url = "http://127.0.0.1:8200"
+# LLM 步骤默认模型名（params.model 缺省时使用）
+default_model = "gpt-4o-mini"
+# 调用 L1 / L2 的超时秒数（默认 60）
+request_timeout_seconds = 60.0
+# HTTP 工具调用超时秒数（默认 30）
+http_timeout_seconds = 30.0
+# 步骤默认重试基础退避秒数；测试环境可置 0 加速（默认 0）
+default_retry_backoff_seconds = 0.0
+
+[trace]
+# Trace JSONL 输出目录（默认 ./traces，写 trace.jsonl）
+trace_dir = "./traces"
+
+# ---------------------------------------------------------------------------
+# 等价环境变量一览（覆盖 TOML）：
+#
+#   AICODING_CONFIG                      本文件路径
+#   AICODING_WORKFLOW_HOST / PORT         server.host / server.port
+#   AICODING_MAX_STEPS_PER_RUN            server.max_steps_per_run
+#   DATABASE_URL                          database.url
+#   AICODING_GATEWAY_URL / KEY            services.gateway_url / gateway_key
+#   AICODING_AGENT_URL                    services.agent_url
+#   AICODING_DEFAULT_MODEL                services.default_model
+#   AICODING_REQUEST_TIMEOUT_SECONDS      services.request_timeout_seconds
+#   AICODING_HTTP_TIMEOUT_SECONDS         services.http_timeout_seconds
+#   AICODING_RETRY_BACKOFF_SECONDS        services.default_retry_backoff_seconds
+#   AICODING_TRACE_DIR                    trace.trace_dir
+# ---------------------------------------------------------------------------

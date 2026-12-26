@@ -1,0 +1,39 @@
+name: durable_retry
+version: "1"
+description: 包含重试策略配置的示例工作流（本地 add 工具，无需外部服务；失败重试见 tests/test_retry.py）
+metadata:
+  tags: [demo, retry, durable]
+
+steps:
+  - id: first
+    type: tool
+    name: 第一步（成功）
+    params:
+      tool: add
+      args:
+        a: 1
+        b: 2
+
+  - id: flaky
+    type: tool
+    name: 第二步（可能失败，按策略重试）
+    params:
+      tool: add
+      args:
+        a: "{{ steps.first.output.sum }}"
+        b: 10
+    retry:
+      max_retries: 3
+      backoff: exponential
+      backoff_seconds: 0.5
+      max_backoff_seconds: 4
+    timeout_seconds: 30
+
+  - id: final
+    type: tool
+    name: 第三步（汇总）
+    params:
+      tool: add
+      args:
+        a: "{{ steps.flaky.output.sum }}"
+        b: 100

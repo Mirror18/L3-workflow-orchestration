@@ -1,0 +1,56 @@
+name: parallel_research
+version: "1"
+description: 多分支并行调研并汇总结果
+metadata:
+  tags: [demo, parallel]
+
+steps:
+  - id: dispatch
+    type: tool
+    name: 准备调研主题
+    params:
+      tool: echo
+      args:
+        topic: "{{ inputs.topic }}"
+
+  - id: research
+    type: parallel
+    name: 并行调研
+    branches:
+      - id: b_web
+        steps:
+          - id: web_search
+            type: tool
+            params:
+              tool: echo
+              args:
+                channel: web
+                query: "{{ steps.dispatch.output.echo.topic }}"
+      - id: b_docs
+        steps:
+          - id: doc_search
+            type: tool
+            params:
+              tool: echo
+              args:
+                channel: docs
+                query: "{{ steps.dispatch.output.echo.topic }}"
+      - id: b_news
+        steps:
+          - id: news_search
+            type: tool
+            params:
+              tool: echo
+              args:
+                channel: news
+                query: "{{ steps.dispatch.output.echo.topic }}"
+    next: summarize
+
+  - id: summarize
+    type: tool
+    name: 汇总调研
+    params:
+      tool: echo
+      args:
+        branch_count: "{{ steps.research.output.branch_count }}"
+        merged: "{{ steps.research.output.merged }}"
