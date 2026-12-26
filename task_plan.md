@@ -44,24 +44,24 @@
 实现配置加载、强类型数据模型、统一事件追踪、以及 PostgreSQL + SQLite 双驱动持久化层。
 
 ### 任务清单
-- [ ] **配置模块** (`workflow_engine/config.py`)：
+- [x] **配置模块** (`workflow_engine/config.py`)：
   - 加载环境变量与可选 TOML 配置文件；
   - 覆盖配置项：服务端口（默认 8300）、数据库 URL（PostgreSQL 与 SQLite fallback）、L1/L2 服务 URL、Trace 路径；
   - Pydantic 模型严格校验。
-- [ ] **数据模型** (`workflow_engine/models/`)：
+- [x] **数据模型** (`workflow_engine/models/`)：
   - `workflow.py`：工作流与步骤定义 DSL 数据类（`WorkflowSpec`, `StepSpec`, `RetryPolicy` 等）；
   - `execution.py`：运行实例与检查点数据类（`WorkflowRun`, `StepRun`, `RunStatus`, `StepStatus`）；
   - `approval.py`：审批交互模型（`ApprovalRequest`, `ApprovalDecision`）；
   - `schedule.py`：定时调度模型。
-- [ ] **追踪模块** (`workflow_engine/trace.py`)：
+- [x] **追踪模块** (`workflow_engine/trace.py`)：
   - 实现标准 `TraceWriter`，支持 `workflow_run`、`workflow_step`、`approval` 等事件类型；
   - 支持 `X-Trace-Id` 穿透传递与 JSONL 追加写入。
-- [ ] **持久化存储层** (`workflow_engine/store/`)：
+- [x] **持久化存储层** (`workflow_engine/store/`)：
   - `base.py`：定义抽象存储接口 `WorkflowStore`（含 CRUD、状态更新、事务检查点写入）；
   - `sqlite.py`：基于 SQLite 的开箱即用实现（适用于无 PG 环境的极速单测与本地开发）；
   - `postgres.py`：基于 `asyncpg` 的生产级 PostgreSQL 实现（满足 Durable 强一致持久化要求）；
   - 数据表创建、Schema 自动化初始化。
-- [ ] **测试覆盖**：
+- [x] **测试覆盖**：
   - `tests/test_config.py`：测试环境变量覆盖与非法配置校验；
   - `tests/test_trace.py`：测试 JSONL 字段完整性与 trace_id 传递；
   - `tests/test_store.py`：测试 SQLite 与 PostgreSQL（条件测试）的保存、查询、并发更新状态原子性。
