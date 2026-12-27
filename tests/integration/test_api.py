@@ -306,3 +306,29 @@ def test_parent_span_header_and_cancel(tmp_path) -> None:
         assert step_ev["parent_id"] == run_ev["span_id"]
         # 已完成运行取消返回 400
         assert client.post(f"/v1/runs/{run_id}/cancel").status_code == 400
+
+
+def test_timeline_endpoint_returns_steps_and_approvals(tmp_path) -> None:
+    """GET /v1/runs/{id}/timeline 返回步骤生命周期与审批时间序列。"""
+    with _build_client(tmp_path) as client:
+        wf = client.post("/v1/workflows", json=APPROVAL_WORKFLOW).json()["workflow_id"]
+        run_id = client.post(f"/v1/workflows/{wf}/runs", json={"inputs": {}}).json()["run_id"]
+        assert client.get(f"/v1/runs/{run_id}/timeline").json()["status"] == "SUSPENDED"
+        client.post(
+            f"/v1/runs/{run_id}/approvals/gate",
+            json={"decision": "approve", "comment": "ok", "approver": "tester"},
+        )
+        resp = client.get(f"/v1/runs/{run_id}/timeline")
+        assert resp.status_code == 200, resp.text
+        data = resp.json()
+        assert data["status"] == "COMPLETED"
+        assert [s["step_id"] for s in data["steps"]][0] == "gate"
+        assert all("duration_ms" in s and "status" in s for s in data["steps"])
+        gate = next(s for s in data["steps"] if s["step_id"] == "gate")
+        assert gate["status"] == "COMPLETED" and gate["duration_ms"] is not None
+        approval = data["approvals"][0]
+        assert approval["decision"] == "approve" and approval["comment"] == "ok"
+        assert approval["wait_ms"] is not None
+        assert [e["kind"] for e in data["events"]].count("step") >= 2
+        assert any(e["kind"] == "approval" for e in data["events"])
+        assert client.get("/v1/runs/run_missing/timeline").status_code == 404

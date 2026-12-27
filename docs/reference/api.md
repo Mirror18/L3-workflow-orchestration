@@ -140,6 +140,14 @@
 
 **404**：运行不存在
 
+### `GET /v1/runs/{run_id}/timeline`
+
+**200**：结构化步骤生命周期时间序列：
+`{run_id, workflow_id, workflow_name, status, trace_id, started_at, finished_at, duration_ms,
+steps:[{step_run_id, step_id, step_type, attempt, status, started_at, finished_at, duration_ms, error, output}],
+approvals:[{approval_id, step_id, decision, comment, approver, created_at, resolved_at, wait_ms}],
+events:[{ts, kind, step_id, status, label}]}`；未知 run_id 返回 404。
+
 ### `GET /v1/runs/{run_id}/export`
 
 **200**：`{"exported_at": "...", "run_id": "...", "run": {...}, "steps": [...], "approvals": [...], "pending_approvals": [...]}`

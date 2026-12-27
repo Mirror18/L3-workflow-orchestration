@@ -355,6 +355,120 @@ class WorkflowService:
         await self.store.update_run(run)
         return run
 
+    # ----------------------------------------------------------------- timeline
+
+    async def timeline(self, run_id: str) -> dict[str, Any]:
+        """结构化输出运行实例的步骤生命周期时间序列（按时间排序的 steps/approvals/events）。"""
+        run = await self.get_run(run_id)
+        if run is None:
+            raise NotFoundError(f"运行实例不存在: {run_id}")
+        steps = await self.store.list_step_runs(run_id)
+        approvals = await self.store.list_approvals(run_id)
+
+        run_started = run.started_at or run.created_at
+        run_duration_ms = _duration_ms(run_started, run.finished_at)
+
+        step_items: list[dict[str, Any]] = []
+        events: list[dict[str, Any]] = []
+        for step in steps:
+            duration_ms = _duration_ms(step.started_at, step.finished_at)
+            item = {
+                "step_run_id": step.step_run_id,
+                "step_id": step.step_id,
+                "step_type": step.step_type,
+                "attempt": step.attempt,
+                "status": step.status.value,
+                "started_at": step.started_at,
+                "finished_at": step.finished_at,
+                "duration_ms": duration_ms,
+                "error": step.error,
+                "next_step": step.next_step,
+                "output": step.output_json,
+            }
+            step_items.append(item)
+            events.append(
+                {
+                    "ts": step.started_at or step.finished_at,
+                    "kind": "step",
+                    "step_id": step.step_id,
+                    "step_type": step.step_type,
+                    "attempt": step.attempt,
+                    "status": "RUNNING" if step.finished_at is None else step.status.value,
+                    "label": f"{step.step_id} started",
+                }
+            )
+            if step.finished_at:
+                events.append(
+                    {
+                        "ts": step.finished_at,
+                        "kind": "step",
+                        "step_id": step.step_id,
+                        "step_type": step.step_type,
+                        "attempt": step.attempt,
+                        "status": step.status.value,
+                        "label": f"{step.step_id} {step.status.value.lower()}",
+                    }
+                )
+
+        approval_items: list[dict[str, Any]] = []
+        for ap in approvals:
+            wait_ms = _duration_ms(ap.created_at, ap.resolved_at)
+            decision = ap.decision.value if ap.decision is not None else None
+            approval_items.append(
+                {
+                    "approval_id": ap.approval_id,
+                    "step_id": ap.step_id,
+                    "title": ap.title,
+                    "prompt": ap.prompt,
+                    "payload": ap.payload,
+                    "decision": decision,
+                    "comment": ap.comment,
+                    "approver": ap.approver,
+                    "created_at": ap.created_at,
+                    "resolved_at": ap.resolved_at,
+                    "wait_ms": wait_ms,
+                }
+            )
+            events.append(
+                {
+                    "ts": ap.created_at,
+                    "kind": "approval",
+                    "step_id": ap.step_id,
+                    "status": "WAITING_APPROVAL",
+                    "label": f"approval requested for {ap.step_id}",
+                }
+            )
+            if ap.resolved_at:
+                events.append(
+                    {
+                        "ts": ap.resolved_at,
+                        "kind": "approval",
+                        "step_id": ap.step_id,
+                        "status": "RESOLVED",
+                        "label": f"approval {decision} for {ap.step_id}",
+                    }
+                )
+
+        def _ts_key(ev: dict[str, Any]) -> str:
+            return str(ev.get("ts") or "")
+
+        events.sort(key=_ts_key)
+        return {
+            "run_id": run.run_id,
+            "workflow_id": run.workflow_id,
+            "workflow_name": run.workflow_name,
+            "status": run.status.value,
+            "trace_id": run.trace_id,
+            "started_at": run_started,
+            "finished_at": run.finished_at,
+            "duration_ms": run_duration_ms,
+            "current_step": run.current_step,
+            "error": run.error,
+            "steps": step_items,
+            "approvals": approval_items,
+            "events": events,
+        }
+
     # ------------------------------------------------------------------ export
 
     async def export_run(self, run_id: str) -> dict[str, Any]:
@@ -365,6 +479,20 @@ class WorkflowService:
             "run_id": run_id,
             **detail,
         }
+
+
+def _duration_ms(start: str | None, end: str | None) -> float | None:
+    """计算两个 ISO8601 时间戳之间的毫秒差；任一端缺失返回 None。"""
+    if not start or not end:
+        return None
+    try:
+        from datetime import datetime
+
+        a = datetime.fromisoformat(start.replace("Z", "+00:00"))
+        b = datetime.fromisoformat(end.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return round(max(0.0, (b - a).total_seconds() * 1000.0), 2)
 
 
 __all__ = [

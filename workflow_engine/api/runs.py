@@ -71,6 +71,16 @@ async def get_run(run_id: str, request: Request) -> Any:
         return not_found(str(exc))
 
 
+@router.get("/v1/runs/{run_id}/timeline")
+async def get_run_timeline(run_id: str, request: Request) -> Any:
+    """结构化输出步骤生命周期时间序列（steps / approvals / 有序 events）。"""
+    service = _service(request)
+    try:
+        return await service.timeline(run_id)
+    except NotFoundError as exc:
+        return not_found(str(exc))
+
+
 @router.get("/v1/runs/{run_id}/export")
 async def export_run(run_id: str, request: Request) -> Any:
     """导出运行全量执行明细（运行 + 步骤 + 审批 + 时间戳）。"""

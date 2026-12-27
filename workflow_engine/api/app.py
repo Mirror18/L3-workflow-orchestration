@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 
 from workflow_engine.api import approvals, errors, runs, schedules, workflows
 from workflow_engine.config import Settings, load_settings
@@ -79,6 +80,13 @@ def create_app(settings: Settings | None = None, *,
         version="0.1.0",
         description="Durable、可恢复、可审批的工作流编排服务（:8300）",
         lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
     )
     app.state.settings = resolved_settings
     app.state.service = app_service
