@@ -53,7 +53,7 @@ JSON 形式等价，顶层也可用 `{"yaml": "..."}` 通过 `POST /v1/workflows
 - id: ask
   type: llm
   params:
-    model: gpt-4o-mini          # 缺省取 settings.default_model
+    model: qwen3-0.6b           # 缺省取 settings.default_model（默认 qwen3-0.6b）
     system: "你是金融助手"        # 可选，自动构造 system message
     prompt: "问题: {{ inputs.q }}"   # 与 messages 二选一
     messages:                     # 可选，OpenAI 兼容消息列表
@@ -81,7 +81,7 @@ JSON 形式等价，顶层也可用 `{"yaml": "..."}` 通过 `POST /v1/workflows
 ```
 
 - 必填：`task`；
-- 调用 `POST {AICODING_AGENT_URL}/runs`，透传 `trace_id`；
+- 调用 `POST {AICODING_AGENT_URL}/v1/runs`（`agent_url` 已带 `/v1` 时不重复拼接），透传 `trace_id`；
 - 输出：`{"run_id", "status", "final_answer", "tool_calls", "usage", "trace_id", "raw"}`。
 
 ### 3.3 `tool` —— 本地 / HTTP 工具（带幂等）

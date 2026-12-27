@@ -8,6 +8,7 @@ input_tokens, output_tokens, cost_usd, latency_ms, status, error, attrs`。
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -27,9 +28,16 @@ VALID_KINDS = {
 }
 
 
+_TRACE_ID_RE = re.compile(r"^tr_[A-Za-z0-9_-]{1,64}$")
+
+
 def normalize_trace_id(value: str | None) -> str:
-    """校验/补齐 trace_id：缺失或非法时生成新的 `tr_<16hex>`。"""
-    if value and value.startswith("tr_") and len(value) == 19:
+    """校验/补齐 trace_id：合法上游 `tr_*` 原样保留，缺失或非法时生成新的 `tr_<16hex>`。
+
+    上游层（L4 / L5 等）可能使用 `tr_eval_<hex>`、`tr_<ts>_<hex>` 等格式，
+    trace_id 对下游是不透明标识，必须原样透传才能保证全链路同一 trace_id。
+    """
+    if value and _TRACE_ID_RE.match(value):
         return value
     return new_trace_id()
 
@@ -91,6 +99,7 @@ class TraceWriter:
         return event
 
     def write_workflow_run(self, *, run_id: str, status: str, trace_id: str | None = None,
+                     span_id: str | None = None, parent_id: str | None = None,
                      latency_ms: int = 0, error: str | None = None,
                      attrs: dict[str, Any] | None = None) -> dict[str, Any]:
         """写入 `workflow_run` 事件（工作流启动/结束）。"""
@@ -100,6 +109,8 @@ class TraceWriter:
             kind="workflow_run",
             name=f"workflow_run:{run_id}",
             trace_id=trace_id,
+            span_id=span_id,
+            parent_id=parent_id,
             status=status,
             latency_ms=latency_ms,
             error=error,
@@ -136,7 +147,8 @@ class TraceWriter:
         )
 
     def write_approval(self, *, run_id: str, step_id: str, decision: str | None,
-                 trace_id: str | None = None, parent_id: str | None = None,
+                 trace_id: str | None = None, span_id: str | None = None,
+                 parent_id: str | None = None,
                  latency_ms: int = 0, status: str = "ok",
                  comment: str | None = None) -> dict[str, Any]:
         """写入 `approval` 事件（审批挂起或决策）。"""
@@ -144,6 +156,7 @@ class TraceWriter:
             kind="approval",
             name=f"approval:{step_id}",
             trace_id=trace_id,
+            span_id=span_id,
             parent_id=parent_id,
             status=status,
             latency_ms=latency_ms,

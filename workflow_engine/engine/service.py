@@ -14,7 +14,7 @@ from workflow_engine.engine.state_machine import (
 )
 from workflow_engine.idempotency.manager import IdempotencyManager
 from workflow_engine.models.approval import ApprovalDecision, ApprovalRequest
-from workflow_engine.models.common import new_id, utc_now_iso
+from workflow_engine.models.common import new_id, new_span_id, utc_now_iso
 from workflow_engine.models.execution import (
     RunStatus,
     StepRun,
@@ -124,7 +124,8 @@ class WorkflowService:
 
     async def start_run(self, workflow_id: str,
                         inputs: dict[str, Any] | None = None,
-                        *, trace_id: str | None = None) -> WorkflowRun:
+                        *, trace_id: str | None = None,
+                        parent_span_id: str | None = None) -> WorkflowRun:
         """启动一次工作流运行并同步推进到底（完成/失败/挂起）。"""
         await self.initialize()
         spec = await self._load_spec(workflow_id)
@@ -132,7 +133,12 @@ class WorkflowService:
             workflow_id=workflow_id,
             workflow_name=spec.name,
             status=RunStatus.PENDING,
-            context={"inputs": inputs or {}, "steps": {}},
+            context={
+                "inputs": inputs or {},
+                "steps": {},
+                "_trace_span_id": new_span_id(),
+                "_trace_parent_id": parent_span_id,
+            },
             trace_id=normalize_trace_id(trace_id),
             spec_json=spec.model_dump(mode="json"),
         )
@@ -217,7 +223,9 @@ class WorkflowService:
         latency_ms = int((time.perf_counter() - started) * 1000)
         self.trace.write_approval(
             run_id=run_id, step_id=step_id, decision=decision_enum.value,
-            trace_id=run.trace_id, latency_ms=latency_ms, status="ok", comment=comment,
+            trace_id=run.trace_id, span_id=new_span_id(),
+            parent_id=run.context.get("_trace_span_id"),
+            latency_ms=latency_ms, status="ok", comment=comment,
         )
 
         spec = (parse_workflow_dict(run.spec_json) if run.spec_json
@@ -269,6 +277,8 @@ class WorkflowService:
                 await self.store.checkpoint(run, step_run)
                 self.trace.write_workflow_run(
                     run_id=run_id, status="failed", trace_id=run.trace_id,
+                    span_id=run.context.get("_trace_span_id"),
+                    parent_id=run.context.get("_trace_parent_id"),
                     error=run.error,
                 )
                 return run

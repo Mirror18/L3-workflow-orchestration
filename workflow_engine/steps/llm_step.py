@@ -54,6 +54,8 @@ class LLMStepExecutor:
 
         headers = {"Content-Type": "application/json", "X-Trace-Id": normalize_trace_id(
             context.trace_id)}
+        if context.span_id:
+            headers["X-Parent-Span-Id"] = context.span_id
         if settings.gateway_key:
             headers["Authorization"] = f"Bearer {settings.gateway_key}"
 

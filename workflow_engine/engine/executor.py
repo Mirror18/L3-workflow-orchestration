@@ -88,6 +88,8 @@ class WorkflowExecutor:
             await self.store.update_run(run)
             self.trace_writer.write_workflow_run(
                 run_id=run.run_id, status="started", trace_id=run.trace_id,
+                span_id=run.context.get("_trace_span_id"),
+                parent_id=run.context.get("_trace_parent_id"),
                 attrs={"workflow_id": run.workflow_id},
             )
         else:
@@ -191,6 +193,8 @@ class WorkflowExecutor:
         await self.store.update_run(run)
         self.trace_writer.write_workflow_run(
             run_id=run.run_id, status="completed", trace_id=run.trace_id,
+            span_id=run.context.get("_trace_span_id"),
+            parent_id=run.context.get("_trace_parent_id"),
             attrs={"workflow_id": run.workflow_id},
         )
         return run
@@ -317,6 +321,8 @@ class WorkflowExecutor:
         await self.store.checkpoint(run, step_run)
         self.trace_writer.write_workflow_run(
             run_id=run.run_id, status="suspended", trace_id=run.trace_id,
+            span_id=run.context.get("_trace_span_id"),
+            parent_id=run.context.get("_trace_parent_id"),
             attrs={"workflow_id": run.workflow_id, "step_id": step.id,
                    "approval_id": request.approval_id},
         )
@@ -338,6 +344,8 @@ class WorkflowExecutor:
         await self.store.checkpoint(run, step_run)
         self.trace_writer.write_workflow_run(
             run_id=run.run_id, status="failed", trace_id=run.trace_id, error=error,
+            span_id=run.context.get("_trace_span_id"),
+            parent_id=run.context.get("_trace_parent_id"),
             attrs={"workflow_id": run.workflow_id},
         )
 
@@ -443,7 +451,7 @@ class WorkflowExecutor:
             attempt=attempt,
             trace_id=normalize_trace_id(run.trace_id),
             span_id=new_span_id(),
-            parent_id=None,
+            parent_id=run.context.get("_trace_span_id"),
             settings=self.settings,
             trace_writer=self.trace_writer,
             idempotency_manager=self.idempotency_manager,

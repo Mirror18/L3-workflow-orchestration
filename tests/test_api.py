@@ -283,3 +283,26 @@ def test_resume_endpoint(tmp_path) -> None:
         resumed = client.post(f"/v1/runs/{run_id}/resume")
         assert resumed.status_code == 200
         assert resumed.json()["status"] == "SUSPENDED"
+
+def test_parent_span_header_and_cancel(tmp_path) -> None:
+    with _build_client(tmp_path) as client:
+        wf = client.post("/v1/workflows", json=SIMPLE_WORKFLOW).json()["workflow_id"]
+        resp = client.post(
+            f"/v1/workflows/{wf}/runs",
+            json={"inputs": {}, "trace_id": "tr_0123456789abcdef"},
+            headers={"X-Parent-Span-Id": "sp_caller"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "COMPLETED"
+        run_id = body["run_id"]
+        detail = client.get(f"/v1/runs/{run_id}").json()
+        run = detail["run"]
+        assert run["context"]["_trace_parent_id"] == "sp_caller"
+        events = TraceWriter(tmp_path / "traces").read_events("tr_0123456789abcdef")
+        run_ev = next(e for e in events if e["kind"] == "workflow_run")
+        step_ev = next(e for e in events if e["kind"] == "workflow_step")
+        assert run_ev["parent_id"] == "sp_caller"
+        assert step_ev["parent_id"] == run_ev["span_id"]
+        # 已完成运行取消返回 400
+        assert client.post(f"/v1/runs/{run_id}/cancel").status_code == 400

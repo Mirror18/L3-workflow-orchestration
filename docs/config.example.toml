@@ -30,7 +30,7 @@ gateway_key = ""
 # L2 Agent 运行时（默认 http://127.0.0.1:8200）
 agent_url = "http://127.0.0.1:8200"
 # LLM 步骤默认模型名（params.model 缺省时使用）
-default_model = "gpt-4o-mini"
+default_model = "qwen3-0.6b"
 # 调用 L1 / L2 的超时秒数（默认 60）
 request_timeout_seconds = 60.0
 # HTTP 工具调用超时秒数（默认 30）

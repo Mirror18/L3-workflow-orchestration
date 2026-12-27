@@ -29,7 +29,7 @@
 | `AICODING_GATEWAY_URL` | `gateway_url` | `http://127.0.0.1:8100/v1` | 必须 `http://` 或 `https://`，尾部 `/` 自动去除 |
 | `AICODING_GATEWAY_KEY` | `gateway_key` | `None` | 可空 |
 | `AICODING_AGENT_URL` | `agent_url` | `http://127.0.0.1:8200` | 同上 |
-| `AICODING_DEFAULT_MODEL` | `default_model` | `gpt-4o-mini` | — |
+| `AICODING_DEFAULT_MODEL` | `default_model` | `qwen3-0.6b` | — |
 | `AICODING_REQUEST_TIMEOUT_SECONDS` | `request_timeout_seconds` | `60.0` | >0 |
 | `AICODING_HTTP_TIMEOUT_SECONDS` | `http_timeout_seconds` | `30.0` | >0 |
 | `AICODING_RETRY_BACKOFF_SECONDS` | `default_retry_backoff_seconds` | `0.0` | ≥0 |

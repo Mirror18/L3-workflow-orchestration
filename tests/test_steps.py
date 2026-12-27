@@ -244,7 +244,7 @@ async def test_agent_step_calls_l2_with_trace_id(tmp_path) -> None:
     output = await AgentStepExecutor().execute(ctx)
     await client.aclose()
 
-    assert captured["url"] == "http://agent.test/runs"
+    assert captured["url"] == "http://agent.test/v1/runs"
     assert captured["body"]["task"] == "查询 天气"
     assert captured["body"]["max_turns"] == 3
     assert captured["body"]["trace_id"] == "tr_0123456789abcdef"

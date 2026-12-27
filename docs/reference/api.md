@@ -8,7 +8,7 @@
 ## 通用约定
 
 - **请求**：`Content-Type: application/json`
-- **追踪**：请求头 `X-Trace-Id`（`tr_<16hex>`）贯穿运行与全部 Trace 事件；缺失时由入口生成
+- **追踪**：请求头 `X-Trace-Id`（本层生成时为 `tr_<16hex>`；上游传入的合法 `tr_*` 原样透传）贯穿运行与全部 Trace 事件；缺失时由入口生成；请求头 `X-Parent-Span-Id`（或请求体 `parent_span_id`）作为本层根事件父 span，并向步骤下游继续传递
 - **错误码**：`bad_request`(400)、`not_found`(404)、`conflict`(409)、`internal_error`(500)
 - **时间**：所有时间戳为 UTC ISO 8601 `YYYY-MM-DDTHH:MM:SSZ`
 
@@ -148,6 +148,11 @@
 
 断点续跑（跳过已完成步骤）。**200**：`{"run_id", "status", "current_step"}`
 **404**：运行不存在；**400**：状态不允许恢复（如已取消）
+
+### `POST /v1/runs/{run_id}/cancel`
+
+取消运行（状态机校验后置 `CANCELLED`）。**200**：`{"run_id", "status": "CANCELLED"}`
+**404**：运行不存在；**400**：状态不允许取消（如已终态）
 
 ---
 

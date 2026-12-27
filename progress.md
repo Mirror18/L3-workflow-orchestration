@@ -71,3 +71,7 @@
   - [x] 更新 README.md / findings.md / 各象限索引
 - **下一步**：移交 L4（:8300 接入）与 L5（评测目标）；后续迭代见
   `docs/explanation/architecture-decisions.md` §6 演进路线。
+
+- 联调修复：agent 步骤 URL 改为 `/v1/runs`；`normalize_trace_id` 保留上游 `tr_*`；`default_model` 默认改 `qwen3-0.6b`；文档/单测同步（217 passed, 1 skipped）。
+
+- 架构重构：新增 `POST /v1/runs/{run_id}/cancel`、`start_run` 支持 `X-Parent-Span-Id`/`parent_span_id` 工作流根 span、step/callback 下游透传父 span；供 L4 委托任务编排与审批；补测试（218 passed, 1 skipped）。

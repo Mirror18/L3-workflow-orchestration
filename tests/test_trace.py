@@ -31,6 +31,9 @@ REQUIRED_FIELDS = {
 def test_normalize_trace_id() -> None:
     """合法 trace_id 原样返回，缺失/非法生成新的 tr_ 前缀 ID。"""
     assert normalize_trace_id("tr_0123456789abcdef") == "tr_0123456789abcdef"
+    # 上游（L4 / L5）生成的合法 tr_* 形式原样透传，不因长度不同被改写
+    assert normalize_trace_id("tr_eval_0123456789abcdef") == "tr_eval_0123456789abcdef"
+    assert normalize_trace_id("tr_20261227061050_abcd1234") == "tr_20261227061050_abcd1234"
     generated_a = normalize_trace_id(None)
     generated_b = normalize_trace_id("bad-id")
     assert generated_a.startswith("tr_") and len(generated_a) == 19

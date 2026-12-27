@@ -141,6 +141,8 @@ class ToolStepExecutor:
             "Content-Type": "application/json",
             "X-Trace-Id": normalize_trace_id(context.trace_id),
         }
+        if context.span_id:
+            headers["X-Parent-Span-Id"] = context.span_id
         headers.update(params.get("headers") or {})
         timeout = context.spec.timeout_seconds or (
             settings.http_timeout_seconds if settings else 30.0

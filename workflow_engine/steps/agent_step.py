@@ -38,7 +38,12 @@ class AgentStepExecutor:
             if key in params:
                 payload[key] = render_value(params[key], variables)
 
-        url = f"{settings.agent_url}/runs"
+        # 层间契约：AICODING_AGENT_URL 指向服务根地址（默认 http://127.0.0.1:8200），
+        # L2 的运行业务接口为 POST /v1/runs（与 docs/integration.md §3 一致）。
+        agent_base = settings.agent_url.rstrip("/")
+        if not agent_base.endswith("/v1"):
+            agent_base = f"{agent_base}/v1"
+        url = f"{agent_base}/runs"
         started = time.perf_counter()
         try:
             client = await context.client()
@@ -47,6 +52,7 @@ class AgentStepExecutor:
                 headers={
                     "Content-Type": "application/json",
                     "X-Trace-Id": normalize_trace_id(context.trace_id),
+                    **({"X-Parent-Span-Id": context.span_id} if context.span_id else {}),
                 },
                 timeout=context.spec.timeout_seconds or settings.request_timeout_seconds,
             )

@@ -33,8 +33,11 @@ async def start_run(workflow_id: str, request: Request) -> Any:
 
     service = _service(request)
     trace_id = body.get("trace_id") or request.headers.get("X-Trace-Id")
+    parent_span_id = request.headers.get("X-Parent-Span-Id") or body.get("parent_span_id")
     try:
-        run = await service.start_run(workflow_id, inputs=inputs, trace_id=trace_id)
+        run = await service.start_run(
+            workflow_id, inputs=inputs, trace_id=trace_id, parent_span_id=parent_span_id
+        )
     except NotFoundError as exc:
         return not_found(str(exc))
     except Exception as exc:  # noqa: BLE001
@@ -90,3 +93,16 @@ async def resume_run(run_id: str, request: Request) -> Any:
         return bad_request(str(exc))
     return {"run_id": run.run_id, "status": run.status.value,
             "current_step": run.current_step}
+
+
+@router.post("/v1/runs/{run_id}/cancel")
+async def cancel_run(run_id: str, request: Request) -> Any:
+    """取消运行实例（状态机校验后置 CANCELLED）。"""
+    service = _service(request)
+    try:
+        run = await service.cancel(run_id)
+    except NotFoundError as exc:
+        return not_found(str(exc))
+    except Exception as exc:  # noqa: BLE001
+        return bad_request(str(exc))
+    return {"run_id": run.run_id, "status": run.status.value}

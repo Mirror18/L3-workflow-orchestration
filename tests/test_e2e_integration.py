@@ -384,7 +384,7 @@ async def test_llm_example_with_mock_gateway_end_to_end(tmp_path: Path) -> None:
     assert run.status.value == "COMPLETED", run.error
     outputs = {s.step_id: s.output_json for s in await service.list_step_runs(run.run_id)}
     assert "mock-answer" in outputs["ask_llm"]["content"]
-    assert outputs["format_result"]["echo"]["model"] == "gpt-4o-mini"
+    assert outputs["format_result"]["echo"]["model"] == "qwen3-0.6b"
 
     events = service.trace.read_events(trace_id=run.trace_id)
     assert any(e["kind"] == "workflow_step" and e["attrs"].get("step_type") == "llm"
