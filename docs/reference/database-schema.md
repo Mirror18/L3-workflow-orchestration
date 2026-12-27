@@ -1,6 +1,6 @@
 # L3 工作流编排 · 数据库设计（SQLite + PostgreSQL）
 
-> 事实清单，DDL 真相源为 `workflow_engine/store/sqlite.py:SCHEMA` 与 `workflow_engine/store/postgres.py:SCHEMA_STATEMENTS`；
+> 事实清单，DDL 真相源为 `migrations/V1__init_schema.sql`（Flyway 管理，schema `l3`）；
 > 原理与 Checkpoint 语义见 [`../explanation/persistence.md`](../explanation/persistence.md)。
 > 审查日期：2026-12-27。
 
@@ -8,7 +8,7 @@
 
 | 项 | SQLite | PostgreSQL |
 |---|---|---|
-| 实现 | `store/sqlite.py:SQLiteStore`（`aiosqlite`） | `store/postgres.py:PostgresStore`（`asyncpg` 连接池 min 1 / max 10） |
+| 实现 | 统一 `store/postgres.py:PostgresStore`（`asyncpg` 连接池 min 1 / max 10，`search_path=l3,public`） |
 | 连接 | 单连接（`file:<path>?cache=shared` 或 `:memory:`），并发写序列化 | 多连接、真实并发事务 |
 | JSON 列 | `TEXT` + `json.dumps/loads` | `JSONB`（`$x::jsonb` 参数化） |
 | 布尔列 | `INTEGER NOT NULL DEFAULT 1` | `BOOLEAN NOT NULL DEFAULT TRUE` |
@@ -156,4 +156,4 @@ CREATE INDEX IF NOT EXISTS idx_step_runs_run ON step_runs(run_id);
   清空 Trace 不影响恢复（持久化是事实，Trace 是观测）。
 - 长期运行可按 `created_at` / `finished_at` 归档超过 90 天的终态 `workflow_runs` 及其 `step_runs` / `approvals`；
   `idempotency_records` 可按 `expires_at` 清理过期行；`schedules` 为配置类数据，不随运行记录清理。
-- 无自动清理任务、无迁移框架：Schema 变更需手写迁移脚本并同步 `sqlite.py` 与 `postgres.py` 两处 DDL。
+- 无自动清理任务；Schema 变更通过 `migrations/V*.sql` 新增 Flyway 迁移（不再保留 SQLite 实现）。

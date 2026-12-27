@@ -19,7 +19,7 @@ python3 -m venv .venv
 .venv/bin/python -m workflow_engine check
 ```
 
-看到 `[OK] 存储初始化成功: sqlite` 与 `[OK] Trace 目录可用: ./traces` 即可。
+看到 `[OK] 存储初始化成功: postgresql` 与 `[OK] Trace 目录可用: ./traces` 即可。
 L1/L2 显示 `[WARN] 不可达` 属正常——本教程使用的示例工作流不依赖它们。
 
 ---
@@ -77,7 +77,7 @@ L1/L2 显示 `[WARN] 不可达` 属正常——本教程使用的示例工作流
 
 ```bash
 curl http://127.0.0.1:8300/healthz
-# {"status":"ok","layer":"L3","database":"sqlite","trace_dir":"./traces"}
+# {"status":"ok","layer":"L3","database":"postgresql","db_schema":"l3","trace_dir":"./traces"}
 
 curl -X POST http://127.0.0.1:8300/v1/workflows \
   -H 'Content-Type: application/json' \

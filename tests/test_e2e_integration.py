@@ -19,7 +19,7 @@ from workflow_engine.api.app import create_app
 from workflow_engine.config import load_settings
 from workflow_engine.engine.service import WorkflowService
 from workflow_engine.parser.yaml_parser import load_workflow_file
-from workflow_engine.store.sqlite import SQLiteStore
+from tests.conftest import TEST_DB_URL, TEST_SCHEMA, make_test_store
 from workflow_engine.trace import TraceWriter
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -28,12 +28,12 @@ EXAMPLES_DIR = REPO_ROOT / "examples" / "workflows"
 
 def _build_service(tmp_path: Path, tools: dict | None = None) -> WorkflowService:
     settings = load_settings(env={
-        "DATABASE_URL": f"sqlite:///{tmp_path / 'e2e.db'}",
+        "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(tmp_path / "traces"),
         "AICODING_RETRY_BACKOFF_SECONDS": "0",
     })
     service = WorkflowService(settings=settings,
-                              store=SQLiteStore(str(tmp_path / "e2e.db")),
+                              store=make_test_store(),
                               trace_writer=TraceWriter(tmp_path / "traces"),
                               tools=tools or {})
     return service
@@ -53,6 +53,9 @@ async def _mock_llm_transport() -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
+pytestmark = pytest.mark.e2e
+
+
 # =====================================================================
 # 1. 持久化：kill 后从第 N 步继续，已完成步骤不重跑
 # =====================================================================
@@ -67,8 +70,7 @@ async def test_boundary_1_durable_persistence_after_kill(tmp_path: Path) -> None
     env = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
 
     proc = subprocess.Popen(
-        [sys.executable, "-m", "tests._crash_worker", str(db_path), str(trace_dir),
-         str(counter_log)],
+        [sys.executable, "-m", "tests._crash_worker", str(trace_dir), str(counter_log)],
         env=env, cwd=str(REPO_ROOT),
     )
     try:
@@ -94,9 +96,9 @@ async def test_boundary_1_durable_persistence_after_kill(tmp_path: Path) -> None
 
     tools = {name: make(name) for name in ("s1", "s2", "s3")}
     service = WorkflowService(
-        settings=load_settings(env={"DATABASE_URL": f"sqlite:///{db_path}",
+        settings=load_settings(env={"DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
                                     "AICODING_TRACE_DIR": str(trace_dir)}),
-        store=SQLiteStore(str(db_path)),
+        store=make_test_store(),
         trace_writer=TraceWriter(trace_dir),
         tools=tools,
     )
@@ -270,6 +272,8 @@ steps:
     )
     record = await scheduler.register("wf_cron", "0 8 * * *", inputs={"k": "v"})
     assert record.next_run_at is not None
+    record.next_run_at = "2026-12-27T08:00:00Z"
+    await service.store.update_schedule(record)
 
     # 未到期 → 不触发
     assert await scheduler.tick(now=datetime(2026, 12, 27, 7, 0, 0, tzinfo=UTC)) == []
@@ -351,7 +355,7 @@ async def test_examples_parse_and_run(tmp_path: Path) -> None:
 async def test_llm_example_with_mock_gateway_end_to_end(tmp_path: Path) -> None:
     """simple_llm_tool 示例在 Mock L1 网关下完整跑通（验证 L1 串联契约）。"""
     settings = load_settings(env={
-        "DATABASE_URL": f"sqlite:///{tmp_path / 'llm.db'}",
+        "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(tmp_path / "traces"),
         "AICODING_GATEWAY_URL": "http://gateway.test/v1",
         "AICODING_GATEWAY_KEY": "test-key",
@@ -360,7 +364,7 @@ async def test_llm_example_with_mock_gateway_end_to_end(tmp_path: Path) -> None:
     client = httpx.AsyncClient(transport=transport)
 
     service = WorkflowService(
-        settings=settings, store=SQLiteStore(str(tmp_path / "llm.db")),
+        settings=settings, store=make_test_store(),
         trace_writer=TraceWriter(tmp_path / "traces"),
     )
     await service.initialize()
@@ -401,7 +405,7 @@ def test_serve_contract_ports_and_healthz_via_subprocess(tmp_path: Path) -> None
 
     env = {
         **os.environ,
-        "DATABASE_URL": f"sqlite:///{tmp_path / 'serve.db'}",
+        "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(tmp_path / "traces"),
         "PYTHONPATH": str(REPO_ROOT),
     }

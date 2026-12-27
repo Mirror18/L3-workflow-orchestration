@@ -15,12 +15,14 @@ port = 8300
 max_steps_per_run = 1000
 
 [database]
-# 存储连接串。生产用 PostgreSQL；单测/本地用 SQLite。
-#   postgresql://user:pass@host:5432/workflow
-#   sqlite:///./data/workflow.db       （相对路径）
-#   sqlite://:memory:                  （内存库，仅供测试）
-# 默认 ./data/workflow.db
-url = "sqlite:///./data/workflow.db"
+# 存储连接串（仅 PostgreSQL；共享库 aicoding，本层使用 l3 schema，由 Flyway 迁移）
+# 环境变量可用 AICODING_L3_DATABASE_URL / AICODING_L3_DB_SCHEMA（兼容 DATABASE_URL）
+url = "postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding"
+schema = "l3"
+
+[mq]
+# RabbitMQ 连接串（设置后启用事件发布与定时任务队列；环境变量 AICODING_RABBITMQ_URL）
+url = "amqp://aicoding:aicoding@127.0.0.1:5672/"
 
 [services]
 # L1 模型网关（OpenAI 兼容 base_url，默认 http://127.0.0.1:8100/v1）

@@ -16,7 +16,7 @@ from workflow_engine.scheduler.cron import (
     is_due,
     validate_cron,
 )
-from workflow_engine.store.sqlite import SQLiteStore
+from tests.conftest import TEST_DB_URL, TEST_SCHEMA, make_test_store
 from workflow_engine.trace import TraceWriter
 
 
@@ -59,12 +59,12 @@ def test_is_due_logic() -> None:
 
 async def _build(tmp_path):
     settings = load_settings(env={
-        "DATABASE_URL": f"sqlite:///{tmp_path / 'sched.db'}",
+        "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(tmp_path / "traces"),
         "AICODING_RETRY_BACKOFF_SECONDS": "0",
     })
     service = WorkflowService(settings=settings,
-                              store=SQLiteStore(str(tmp_path / "sched.db")),
+                              store=make_test_store(),
                               trace_writer=TraceWriter(tmp_path / "traces"))
     await service.initialize()
     scheduler = CronScheduler(

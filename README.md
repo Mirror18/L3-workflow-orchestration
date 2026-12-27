@@ -86,8 +86,9 @@ curl http://127.0.0.1:8300/healthz
 [`docs/config.example.toml`](docs/config.example.toml)。
 
 ```bash
-export DATABASE_URL=postgresql://user:pass@localhost:5432/workflow   # 生产用 PG
-export DATABASE_URL=sqlite:///./data/workflow.db                     # 默认（本地/测试）
+export AICODING_L3_DATABASE_URL=postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding
+export AICODING_L3_DB_SCHEMA=l3
+export AICODING_RABBITMQ_URL=amqp://aicoding:aicoding@127.0.0.1:5672/   # 可选：启用事件/定时队列
 export AICODING_GATEWAY_URL=http://127.0.0.1:8100/v1
 export AICODING_GATEWAY_KEY=<key>
 export AICODING_AGENT_URL=http://127.0.0.1:8200
@@ -122,7 +123,7 @@ workflow_engine/
   engine/                       service / executor / state_machine / recovery
   parser/                       yaml_parser / expression / template
   steps/                        base + llm/agent/tool/approval/condition/parallel
-  store/                        WorkflowStore 抽象 + sqlite + postgres
+  store/                        WorkflowStore 抽象 + PostgreSQL(asyncpg)；migrations/Flyway
   idempotency/                  幂等管理器
   scheduler/                    Cron 调度
   models/                       纯数据模型（workflow/execution/approval/schedule/idempotency）

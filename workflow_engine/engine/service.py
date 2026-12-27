@@ -40,11 +40,15 @@ class WorkflowService:
     def __init__(self, settings: Settings | None = None, *,
                  store: WorkflowStore | None = None,
                  trace_writer: TraceWriter | None = None,
-                 tools: dict[str, Any] | None = None) -> None:
+                 tools: dict[str, Any] | None = None,
+                 messaging: Any | None = None) -> None:
         self.settings = settings or load_settings()
-        self.store = store or create_store(self.settings.database_url)
+        self.store = store or create_store(
+            self.settings.database_url, schema=self.settings.db_schema
+        )
         self.trace = trace_writer or TraceWriter(self.settings.trace_dir)
         self.tools = tools or {}
+        self.messaging = messaging
         self.idempotency = IdempotencyManager(self.store)
         self.executor = WorkflowExecutor(
             store=self.store,
@@ -73,7 +77,8 @@ class WorkflowService:
         return {
             "status": "ok",
             "layer": "L3",
-            "database": "postgresql" if self.settings.is_postgres else "sqlite",
+            "database": "postgresql",
+            "db_schema": self.settings.db_schema,
             "trace_dir": self.settings.trace_dir,
         }
 
@@ -143,7 +148,31 @@ class WorkflowService:
             spec_json=spec.model_dump(mode="json"),
         )
         await self.store.create_run(run)
-        return await self.executor.execute_run(run, spec)
+        await self._publish_event(
+            "l3.workflow.started",
+            {"run_id": run.run_id, "workflow_id": run.workflow_id, "trace_id": run.trace_id},
+        )
+        finished = await self.executor.execute_run(run, spec)
+        await self._publish_event(
+            f"l3.workflow.{finished.status.value.lower()}",
+            {
+                "run_id": finished.run_id,
+                "workflow_id": finished.workflow_id,
+                "status": finished.status.value,
+                "trace_id": finished.trace_id,
+            },
+        )
+        return finished
+
+    async def _publish_event(self, routing_key: str, payload: dict[str, Any]) -> None:
+        if self.messaging is None:
+            return
+        try:
+            await self.messaging.publish_event(routing_key, payload)
+        except Exception:  # noqa: BLE001 - 事件发布失败不阻塞主流程
+            import logging
+
+            logging.getLogger(__name__).exception("发布 MQ 事件失败: %s", routing_key)
 
     async def get_run(self, run_id: str) -> WorkflowRun | None:
         """查询运行实例。"""

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Any
 
 import asyncpg
@@ -14,91 +15,6 @@ from workflow_engine.models.idempotency import IdempotencyRecord, IdempotencySta
 from workflow_engine.models.schedule import ScheduleRecord
 from workflow_engine.models.workflow import WorkflowRecord
 from workflow_engine.store.base import ConflictError, NotFoundError, WorkflowStore
-
-SCHEMA_STATEMENTS: tuple[str, ...] = (
-    """
-    CREATE TABLE IF NOT EXISTS workflows (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        version TEXT NOT NULL,
-        spec_json JSONB NOT NULL,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-    )
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS workflow_runs (
-        run_id TEXT PRIMARY KEY,
-        workflow_id TEXT NOT NULL,
-        workflow_name TEXT,
-        status TEXT NOT NULL,
-        context_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-        current_step TEXT,
-        error TEXT,
-        trace_id TEXT NOT NULL,
-        spec_json JSONB,
-        created_at TEXT NOT NULL,
-        started_at TEXT,
-        finished_at TEXT
-    )
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS step_runs (
-        step_run_id TEXT PRIMARY KEY,
-        run_id TEXT NOT NULL,
-        step_id TEXT NOT NULL,
-        step_type TEXT NOT NULL,
-        status TEXT NOT NULL,
-        attempt INTEGER NOT NULL DEFAULT 0,
-        input_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-        output_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-        error TEXT,
-        next_step TEXT,
-        started_at TEXT,
-        finished_at TEXT
-    )
-    """,
-    "CREATE INDEX IF NOT EXISTS idx_step_runs_run ON step_runs(run_id)",
-    """
-    CREATE TABLE IF NOT EXISTS approvals (
-        approval_id TEXT PRIMARY KEY,
-        run_id TEXT NOT NULL,
-        step_id TEXT NOT NULL,
-        title TEXT,
-        prompt TEXT,
-        payload_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-        decision TEXT,
-        comment TEXT,
-        approver TEXT,
-        created_at TEXT NOT NULL,
-        resolved_at TEXT
-    )
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS idempotency_records (
-        idempotency_key TEXT PRIMARY KEY,
-        run_id TEXT,
-        step_id TEXT,
-        status TEXT NOT NULL,
-        output_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-        error TEXT,
-        created_at TEXT NOT NULL,
-        expires_at TEXT
-    )
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS schedules (
-        schedule_id TEXT PRIMARY KEY,
-        workflow_id TEXT NOT NULL,
-        cron_expr TEXT NOT NULL,
-        is_active BOOLEAN NOT NULL DEFAULT TRUE,
-        input_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-        last_run_at TEXT,
-        next_run_at TEXT,
-        created_at TEXT NOT NULL
-    )
-    """,
-)
 
 
 def _dumps(value: Any) -> str:
@@ -119,27 +35,50 @@ def _loads(value: Any) -> Any:
 class PostgresStore(WorkflowStore):
     """PostgreSQL 持久化实现（asyncpg 连接池）。"""
 
-    def __init__(self, dsn: str, *, min_size: int = 1, max_size: int = 10) -> None:
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        schema: str | None = None,
+        min_size: int = 1,
+        max_size: int = 10,
+    ) -> None:
         self.dsn = dsn
+        self.schema = schema or os.environ.get("AICODING_L3_DB_SCHEMA", "l3")
         self.min_size = min_size
         self.max_size = max_size
         self._pool: asyncpg.Pool | None = None
 
     @classmethod
-    def from_url(cls, url: str) -> PostgresStore:
+    def from_url(cls, url: str, *, schema: str | None = None) -> PostgresStore:
         """从 `postgresql://user:pass@host:port/db` 构造。"""
         dsn = url.replace("postgres://", "postgresql://", 1)
-        return cls(dsn)
+        return cls(dsn, schema=schema)
 
     async def initialize(self) -> None:
         if self._pool is not None:
             return
         self._pool = await asyncpg.create_pool(
-            dsn=self.dsn, min_size=self.min_size, max_size=self.max_size
+            dsn=self.dsn,
+            min_size=self.min_size,
+            max_size=self.max_size,
+            server_settings={"search_path": f"{self.schema},public"},
         )
         async with self._pool.acquire() as conn:
-            for statement in SCHEMA_STATEMENTS:
-                await conn.execute(statement)
+            row = await conn.fetchrow(
+                """SELECT to_regclass($1) AS workflows,
+                          to_regclass($2) AS workflow_runs,
+                          to_regclass($3) AS step_runs""",
+                f"{self.schema}.workflows",
+                f"{self.schema}.workflow_runs",
+                f"{self.schema}.step_runs",
+            )
+        if not row or any(row[n] is None for n in ("workflows", "workflow_runs", "step_runs")):
+            await self._pool.close()
+            self._pool = None
+            raise RuntimeError(
+                f"schema {self.schema!r} 尚未迁移，请先执行 ./scripts/db-migrate.sh"
+            )
 
     async def close(self) -> None:
         if self._pool is not None:

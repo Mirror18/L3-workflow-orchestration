@@ -1,4 +1,4 @@
-"""P1 存储层测试：SQLite 全量 CRUD、事务 Checkpoint 与并发状态更新原子性。
+"""P1 存储层测试：PostgreSQL 全量 CRUD、事务 Checkpoint 与并发状态更新原子性。
 
 PostgreSQL 测试为条件执行：设置 `AICODING_TEST_POSTGRES_URL` 时启用。
 """
@@ -17,7 +17,7 @@ from workflow_engine.models.idempotency import IdempotencyRecord, IdempotencySta
 from workflow_engine.models.schedule import ScheduleRecord
 from workflow_engine.models.workflow import WorkflowRecord, WorkflowSpec
 from workflow_engine.store.base import ConflictError, NotFoundError
-from workflow_engine.store.sqlite import SQLiteStore
+from tests.conftest import TEST_DB_URL, TEST_SCHEMA, make_test_store
 
 
 def _workflow_record(workflow_id: str = "wf_demo") -> WorkflowRecord:
@@ -37,7 +37,7 @@ def _workflow_record(workflow_id: str = "wf_demo") -> WorkflowRecord:
 
 
 @pytest.mark.asyncio
-async def test_workflow_save_and_get(store: SQLiteStore) -> None:
+async def test_workflow_save_and_get(store: PostgresStore) -> None:
     """工作流定义保存、覆盖更新与查询。"""
     record = _workflow_record()
     await store.save_workflow(record)
@@ -57,7 +57,7 @@ async def test_workflow_save_and_get(store: SQLiteStore) -> None:
 
 
 @pytest.mark.asyncio
-async def test_run_create_update_and_list(store: SQLiteStore) -> None:
+async def test_run_create_update_and_list(store: PostgresStore) -> None:
     """运行实例创建、状态更新与按状态过滤。"""
     run = WorkflowRun(workflow_id="wf_demo", workflow_name="demo")
     await store.create_run(run)
@@ -82,7 +82,7 @@ async def test_run_create_update_and_list(store: SQLiteStore) -> None:
 
 
 @pytest.mark.asyncio
-async def test_step_run_save_attempts_and_latest(store: SQLiteStore) -> None:
+async def test_step_run_save_attempts_and_latest(store: PostgresStore) -> None:
     """步骤记录多次 attempt 保存与最新记录查询。"""
     run = WorkflowRun(workflow_id="wf_demo")
     await store.create_run(run)
@@ -107,7 +107,7 @@ async def test_step_run_save_attempts_and_latest(store: SQLiteStore) -> None:
 
 
 @pytest.mark.asyncio
-async def test_checkpoint_writes_step_and_run_atomically(store: SQLiteStore) -> None:
+async def test_checkpoint_writes_step_and_run_atomically(store: PostgresStore) -> None:
     """Checkpoint 在同一事务内落库步骤结果并更新上下文。"""
     run = WorkflowRun(workflow_id="wf_demo")
     await store.create_run(run)
@@ -130,17 +130,17 @@ async def test_checkpoint_writes_step_and_run_atomically(store: SQLiteStore) -> 
 
 
 @pytest.mark.asyncio
-async def test_checkpoint_rejects_unknown_run(store: SQLiteStore) -> None:
+async def test_checkpoint_rejects_unknown_run(store: PostgresStore) -> None:
     """Checkpoint 对不存在的 run 不会偷偷写入（更新 0 行可见）。"""
     run = WorkflowRun(workflow_id="wf_demo", run_id="run_unknown0000001")
     with pytest.raises(Exception):
         await store.checkpoint(run, None)
-    # SQLite 实现中 UPDATE 0 行不报错，但应确保没有创建记录
+    # PostgreSQL 中 UPDATE 0 行返回 NotFoundError
     assert await store.get_run("run_unknown0000001") is None
 
 
 @pytest.mark.asyncio
-async def test_concurrent_status_updates_atomic(store: SQLiteStore) -> None:
+async def test_concurrent_status_updates_atomic(store: PostgresStore) -> None:
     """并发状态更新不丢失：10 个并发写入均成功且最终状态确定可达。"""
     import asyncio
 
@@ -160,7 +160,7 @@ async def test_concurrent_status_updates_atomic(store: SQLiteStore) -> None:
 
 
 @pytest.mark.asyncio
-async def test_context_roundtrip_nested_types(store: SQLiteStore) -> None:
+async def test_context_roundtrip_nested_types(store: PostgresStore) -> None:
     """上下文支持嵌套字典/列表/数值/布尔。"""
     run = WorkflowRun(workflow_id="wf_demo")
     run.context = {"s1": {"items": [1, 2, 3], "ok": True, "nested": {"a": 1.5}}}
@@ -175,7 +175,7 @@ async def test_context_roundtrip_nested_types(store: SQLiteStore) -> None:
 
 
 @pytest.mark.asyncio
-async def test_approval_lifecycle(store: SQLiteStore) -> None:
+async def test_approval_lifecycle(store: PostgresStore) -> None:
     """审批创建 → 待决查询 → 决策提交 → 重复提交冲突。"""
     request = ApprovalRequest(run_id="run_1", step_id="approve_gate",
                               title="确认发布", prompt="是否继续?",
@@ -206,7 +206,7 @@ async def test_approval_lifecycle(store: SQLiteStore) -> None:
 
 
 @pytest.mark.asyncio
-async def test_idempotency_acquire_commit_and_replay(store: SQLiteStore) -> None:
+async def test_idempotency_acquire_commit_and_replay(store: PostgresStore) -> None:
     """幂等键抢占 → 提交 → 重复抢占命中已缓存结果。"""
     record = IdempotencyRecord(idempotency_key="idem_run1_s1", run_id="run1", step_id="s1")
     assert await store.acquire_idempotency(record) is None
@@ -222,7 +222,7 @@ async def test_idempotency_acquire_commit_and_replay(store: SQLiteStore) -> None
 
 
 @pytest.mark.asyncio
-async def test_idempotency_failed_key_can_be_reacquired(store: SQLiteStore) -> None:
+async def test_idempotency_failed_key_can_be_reacquired(store: PostgresStore) -> None:
     """FAILED 的幂等键可以重新抢占（重试场景）。"""
     record = IdempotencyRecord(idempotency_key="idem_run1_s2", run_id="run1", step_id="s2")
     await store.acquire_idempotency(record)
@@ -236,7 +236,7 @@ async def test_idempotency_failed_key_can_be_reacquired(store: SQLiteStore) -> N
 
 
 @pytest.mark.asyncio
-async def test_schedule_crud(store: SQLiteStore) -> None:
+async def test_schedule_crud(store: PostgresStore) -> None:
     """定时调度记录创建、查询、更新与活跃过滤。"""
     schedule = ScheduleRecord(workflow_id="wf_demo", cron_expr="*/5 * * * *",
                               next_run_at="2026-12-27T00:05:00Z")
@@ -261,17 +261,14 @@ async def test_schedule_crud(store: SQLiteStore) -> None:
 
 
 @pytest.mark.asyncio
-async def test_create_store_from_url_sqlite(tmp_path: Path) -> None:
-    """工厂函数按 URL 创建 SQLite Store 并自动建目录。"""
-    from workflow_engine.store import create_store
+async def test_create_store_from_pg_url() -> None:
+    """PostgreSQL URL 返回 PostgresStore。"""
+    from workflow_engine.store import PostgresStore, create_store
 
-    db_file = tmp_path / "sub" / "wf.db"
-    store = create_store(f"sqlite:///{db_file}")
-    assert isinstance(store, SQLiteStore)
+    store = create_store(TEST_DB_URL, schema=TEST_SCHEMA)
+    assert isinstance(store, PostgresStore)
     await store.initialize()
-    run = WorkflowRun(workflow_id="wf_demo")
-    await store.create_run(run)
-    assert (await store.get_run(run.run_id)) is not None
+    assert await store.get_run("missing") is None
     await store.close()
 
 
@@ -289,14 +286,10 @@ async def test_create_store_rejects_unknown_scheme() -> None:
 
 @pytest.mark.asyncio
 async def test_postgres_store_roundtrip() -> None:
-    """条件测试：设置 AICODING_TEST_POSTGRES_URL 时验证真实 PostgreSQL 持久化。"""
-    import os
-    pg_url = os.environ.get("AICODING_TEST_POSTGRES_URL")
-    if not pg_url:
-        pytest.skip("未设置 AICODING_TEST_POSTGRES_URL，跳过 PostgreSQL 集成测试")
+    """验证真实 PostgreSQL 持久化（使用共享测试 schema）。"""
     from workflow_engine.store import create_store
 
-    pg_store = create_store(pg_url)
+    pg_store = create_store(TEST_DB_URL, schema=TEST_SCHEMA)
     await pg_store.initialize()
     try:
         record = _workflow_record("wf_pg")

@@ -25,7 +25,9 @@
 | `AICODING_WORKFLOW_HOST` | `host` | `127.0.0.1` | — |
 | `AICODING_WORKFLOW_PORT` | `port` | `8300` | 1–65535 |
 | `AICODING_MAX_STEPS_PER_RUN` | `max_steps_per_run` | `1000` | ≥1 |
-| `DATABASE_URL` | `database_url` | `sqlite:///./data/workflow.db` | 必须含 `://`，协议仅 `sqlite`/`postgresql`/`postgres` |
+| `AICODING_L3_DATABASE_URL` / `DATABASE_URL` | `database_url` | `postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding` | 仅支持 `postgresql://` / `postgres://` |
+| `AICODING_L3_DB_SCHEMA` | `db_schema` | `l3` | 本层 schema（Flyway 迁移） |
+| `AICODING_RABBITMQ_URL` | `mq_url` | 空（禁用 MQ） | `amqp://...` 时启用事件发布与定时任务队列 |
 | `AICODING_GATEWAY_URL` | `gateway_url` | `http://127.0.0.1:8100/v1` | 必须 `http://` 或 `https://`，尾部 `/` 自动去除 |
 | `AICODING_GATEWAY_KEY` | `gateway_key` | `None` | 可空 |
 | `AICODING_AGENT_URL` | `agent_url` | `http://127.0.0.1:8200` | 同上 |
@@ -56,9 +58,7 @@ TOML 支持分组写法（也支持扁平键直接写在一层）：
 
 | URL | 说明 |
 |---|---|
-| `sqlite:///./data/workflow.db` | 相对路径文件库，父目录自动创建 |
-| `sqlite:///abs/path/wf.db` | 绝对路径 |
-| `sqlite://:memory:` | 内存库（共享 URI，仅测试/单次流程） |
+| `postgresql://user:pass@host:55432/aicoding` | 共享 PostgreSQL 库；schema 由 `db_schema` 指定 |
 | `postgresql://user:pass@host:5432/wf` | PostgreSQL（asyncpg 连接池 min 1 / max 10） |
 
 ---

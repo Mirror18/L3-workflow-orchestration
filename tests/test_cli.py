@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from workflow_engine.cli import build_parser, main
+from tests.conftest import TEST_DB_URL, TEST_SCHEMA
 
 SIMPLE_YAML = """
 name: cli_simple
@@ -35,7 +36,8 @@ steps:
 @pytest.fixture()
 def cli_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """隔离的 CLI 环境：临时数据库与 Trace 目录。"""
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'cli.db'}")
+    monkeypatch.setenv("AICODING_L3_DATABASE_URL", TEST_DB_URL)
+    monkeypatch.setenv("AICODING_L3_DB_SCHEMA", TEST_SCHEMA)
     monkeypatch.setenv("AICODING_TRACE_DIR", str(tmp_path / "traces"))
     monkeypatch.setenv("AICODING_RETRY_BACKOFF_SECONDS", "0")
     return tmp_path
@@ -201,7 +203,7 @@ def test_serve_command_boots_http_server(cli_env: Path, monkeypatch) -> None:
 
     env = {
         **__import__("os").environ,
-        "DATABASE_URL": f"sqlite:///{cli_env / 'serve.db'}",
+        "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(cli_env / "traces"),
         "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
     }

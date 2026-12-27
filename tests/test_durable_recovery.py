@@ -11,7 +11,7 @@ from workflow_engine.engine.recovery import RecoveryManager
 from workflow_engine.engine.service import WorkflowService
 from workflow_engine.models.execution import RunStatus, StepRun, StepStatus, WorkflowRun
 from workflow_engine.parser.yaml_parser import parse_workflow_dict
-from workflow_engine.store.sqlite import SQLiteStore
+from tests.conftest import TEST_DB_URL, TEST_SCHEMA, make_test_store
 from workflow_engine.trace import TraceWriter
 
 CRASH_YAML = """
@@ -48,12 +48,12 @@ def _counting_tools(counters: dict, *, crash_on: str | None = None):
 
 async def _build_service(tmp_path, tools: dict) -> WorkflowService:
     settings = load_settings(env={
-        "DATABASE_URL": f"sqlite:///{tmp_path / 'wf.db'}",
+        "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(tmp_path / "traces"),
         "AICODING_RETRY_BACKOFF_SECONDS": "0",
     })
     service = WorkflowService(settings=settings,
-                              store=SQLiteStore(str(tmp_path / "wf.db")),
+                              store=make_test_store(),
                               trace_writer=TraceWriter(tmp_path / "traces"),
                               tools=tools)
     await service.initialize()
@@ -268,7 +268,7 @@ async def test_real_process_kill_resume_from_checkpoint(tmp_path) -> None:
 
     from workflow_engine.config import load_settings as _load
     from workflow_engine.engine.service import WorkflowService as _Service
-    from workflow_engine.store.sqlite import SQLiteStore as _SQLiteStore
+    from tests.conftest import make_test_store
     from workflow_engine.trace import TraceWriter as _TraceWriter
 
     db_path = tmp_path / "kill.db"
@@ -277,8 +277,7 @@ async def test_real_process_kill_resume_from_checkpoint(tmp_path) -> None:
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
 
     proc = subprocess.Popen(
-        [sys.executable, "-m", "tests._crash_worker", str(db_path), str(trace_dir),
-         str(counter_log)],
+        [sys.executable, "-m", "tests._crash_worker", str(trace_dir), str(counter_log)],
         env=env, cwd=str(Path(__file__).resolve().parents[1]),
     )
     try:
@@ -298,7 +297,7 @@ async def test_real_process_kill_resume_from_checkpoint(tmp_path) -> None:
     assert "start:s1" in log_after_kill and "end:s1" in log_after_kill
     assert "start:s2" in log_after_kill and "end:s2" not in log_after_kill
 
-    # 重启：全新服务实例读取同一个 SQLite 数据库
+    # 重启：全新服务实例读取同一个 PostgreSQL 测试 schema
     counters: dict = {}
 
     def make(name: str):
@@ -309,10 +308,10 @@ async def test_real_process_kill_resume_from_checkpoint(tmp_path) -> None:
 
     tools = {name: make(name) for name in ("s1", "s2", "s3")}
     settings = _load(env={
-        "DATABASE_URL": f"sqlite:///{db_path}",
+        "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(trace_dir),
     })
-    service = _Service(settings=settings, store=_SQLiteStore(str(db_path)),
+    service = _Service(settings=settings, store=make_test_store(),
                        trace_writer=_TraceWriter(trace_dir), tools=tools)
     await service.initialize()
 

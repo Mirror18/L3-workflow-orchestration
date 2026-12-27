@@ -20,7 +20,7 @@ from workflow_engine.steps import (
     StepExecutionError,
     ToolStepExecutor,
 )
-from workflow_engine.store.sqlite import SQLiteStore
+from tests.conftest import make_test_store
 from workflow_engine.trace import TraceWriter
 
 
@@ -153,7 +153,7 @@ async def test_tool_step_http_with_idempotency(tmp_path) -> None:
         return httpx.Response(200, json={"order_id": "ord_1", "attempt": calls["count"]})
 
     db_path = tmp_path / "store.db"
-    store = SQLiteStore(str(db_path))
+    store = make_test_store()
     await store.initialize()
     manager = IdempotencyManager(store)
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
@@ -183,7 +183,7 @@ async def test_tool_step_explicit_idempotency_key(tmp_path) -> None:
         calls["count"] += 1
         return httpx.Response(200, json={"n": calls["count"]})
 
-    store = SQLiteStore(str(tmp_path / "s.db"))
+    store = make_test_store()
     await store.initialize()
     manager = IdempotencyManager(store)
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))

@@ -61,9 +61,11 @@ class CronScheduler:
     """Cron 定时调度器（依赖显式注入的 Store 与触发回调）。"""
 
     def __init__(self, store: Any, *, trigger: Any | None = None,
+                 enqueue: Any | None = None,
                  poll_interval: float = 1.0) -> None:
         self.store = store
         self.trigger = trigger
+        self.enqueue = enqueue
         self.poll_interval = poll_interval
         self._task: asyncio.Task | None = None
         self._running = False
@@ -124,7 +126,17 @@ class CronScheduler:
             "workflow_id": record.workflow_id,
             "triggered_at": triggered_at,
         }
-        if self.trigger is not None:
+        if self.enqueue is not None:
+            await self.enqueue(
+                {
+                    "schedule_id": record.schedule_id,
+                    "workflow_id": record.workflow_id,
+                    "inputs": record.input_json,
+                }
+            )
+            result["run_id"] = None
+            result["status"] = "QUEUED"
+        elif self.trigger is not None:
             run = await self.trigger(record.workflow_id, record.input_json)
             run_id = getattr(run, "run_id", None)
             result["run_id"] = run_id

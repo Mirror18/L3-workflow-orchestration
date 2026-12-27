@@ -8,18 +8,18 @@ from fastapi.testclient import TestClient
 from workflow_engine.api.app import create_app
 from workflow_engine.config import load_settings
 from workflow_engine.engine.service import WorkflowService
-from workflow_engine.store.sqlite import SQLiteStore
+from tests.conftest import TEST_DB_URL, TEST_SCHEMA, make_test_store
 from workflow_engine.trace import TraceWriter
 
 
 def _build_client(tmp_path) -> TestClient:
     settings = load_settings(env={
-        "DATABASE_URL": f"sqlite:///{tmp_path / 'api.db'}",
+        "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(tmp_path / "traces"),
         "AICODING_RETRY_BACKOFF_SECONDS": "0",
     })
     service = WorkflowService(settings=settings,
-                              store=SQLiteStore(str(tmp_path / "api.db")),
+                              store=make_test_store(),
                               trace_writer=TraceWriter(tmp_path / "traces"))
     app = create_app(settings=settings, service=service)
     return TestClient(app)

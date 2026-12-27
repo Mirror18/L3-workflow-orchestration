@@ -38,7 +38,7 @@ async def cmd_check(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001
         print(f"[FAIL] 配置校验失败: {exc}", file=sys.stderr)
         return 1
-    print(f"[OK] 配置加载成功: port={settings.port} db={'postgresql' if settings.is_postgres else 'sqlite'}")
+    print(f"[OK] 配置加载成功: port={settings.port} db=postgresql schema={settings.db_schema}")
 
     service = _build_service(settings)
     try:

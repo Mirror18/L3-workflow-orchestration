@@ -7,7 +7,8 @@ import pytest
 from workflow_engine.idempotency.manager import IdempotencyManager, compute_params_digest
 from workflow_engine.models.idempotency import IdempotencyStatus
 from workflow_engine.store.base import ConflictError
-from workflow_engine.store.sqlite import SQLiteStore
+from workflow_engine.store import PostgresStore
+from tests.conftest import make_test_store
 
 
 def test_params_digest_stable_and_order_insensitive() -> None:
@@ -30,7 +31,7 @@ def test_make_key_rule() -> None:
 
 
 @pytest.mark.asyncio
-async def test_execute_once_caches_result_no_side_effect(store: SQLiteStore) -> None:
+async def test_execute_once_caches_result_no_side_effect(store: PostgresStore) -> None:
     """重复调用命中缓存：操作只执行一次，无额外副作用。"""
     manager = IdempotencyManager(store)
     calls = {"count": 0}
@@ -52,7 +53,7 @@ async def test_execute_once_caches_result_no_side_effect(store: SQLiteStore) -> 
 
 
 @pytest.mark.asyncio
-async def test_pending_key_conflict(store: SQLiteStore) -> None:
+async def test_pending_key_conflict(store: PostgresStore) -> None:
     """键处于 PENDING 时并发抢占抛 ConflictError。"""
     manager = IdempotencyManager(store)
     key = manager.make_key(run_id="run_1", step_id="s1", params={"x": 1})
@@ -62,7 +63,7 @@ async def test_pending_key_conflict(store: SQLiteStore) -> None:
 
 
 @pytest.mark.asyncio
-async def test_failed_operation_marks_key_failed_and_allows_retry(store: SQLiteStore) -> None:
+async def test_failed_operation_marks_key_failed_and_allows_retry(store: PostgresStore) -> None:
     """操作失败标记 FAILED，重试时可重新抢占并成功。"""
     manager = IdempotencyManager(store)
     state = {"fail": True, "count": 0}
@@ -89,7 +90,7 @@ async def test_failed_operation_marks_key_failed_and_allows_retry(store: SQLiteS
 
 
 @pytest.mark.asyncio
-async def test_different_params_do_not_share_cache(store: SQLiteStore) -> None:
+async def test_different_params_do_not_share_cache(store: PostgresStore) -> None:
     """不同参数生成不同幂等键，各自执行一次。"""
     manager = IdempotencyManager(store)
     calls: list[str] = []
@@ -108,7 +109,7 @@ async def test_different_params_do_not_share_cache(store: SQLiteStore) -> None:
 
 
 @pytest.mark.asyncio
-async def test_cached_result_survives_new_manager_instance(store: SQLiteStore) -> None:
+async def test_cached_result_survives_new_manager_instance(store: PostgresStore) -> None:
     """缓存落库：新建管理器实例（模拟进程重启）仍能命中缓存。"""
     manager = IdempotencyManager(store)
     calls = {"count": 0}

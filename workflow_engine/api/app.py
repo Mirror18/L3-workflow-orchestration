@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from workflow_engine.api import approvals, errors, runs, schedules, workflows
 from workflow_engine.config import Settings, load_settings
 from workflow_engine.engine.service import WorkflowService
+from workflow_engine.messaging import RabbitMQMessaging
 from workflow_engine.scheduler.cron import CronScheduler
 
 
@@ -29,16 +30,38 @@ def create_app(settings: Settings | None = None, *,
         配置完成的 `FastAPI` 实例。
     """
     resolved_settings = settings or load_settings()
-    app_service = service or WorkflowService(settings=resolved_settings)
-    app_scheduler = scheduler or CronScheduler(
-        app_service.store, trigger=lambda wf_id, inputs: app_service.start_run(
-            wf_id, inputs=inputs
-        )
+    messaging: RabbitMQMessaging | None = None
+    if service is None and resolved_settings.mq_url:
+        messaging = RabbitMQMessaging(resolved_settings.mq_url)
+    app_service = service or WorkflowService(
+        settings=resolved_settings, messaging=messaging
     )
+    if scheduler is not None:
+        app_scheduler = scheduler
+    elif messaging is not None:
+        app_scheduler = CronScheduler(
+            app_service.store,
+            enqueue=messaging.enqueue_schedule_job,
+        )
+    else:
+        app_scheduler = CronScheduler(
+            app_service.store,
+            trigger=lambda wf_id, inputs: app_service.start_run(wf_id, inputs=inputs),
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         await app_service.initialize()
+        if messaging is not None:
+            await messaging.connect()
+
+            async def _handle_job(payload: dict[str, Any]) -> None:
+                await app_service.start_run(
+                    payload["workflow_id"],
+                    inputs=payload.get("inputs") or {},
+                )
+
+            await messaging.start_consumer(_handle_job)
         if run_scheduler_loop:
             await app_scheduler.start()
         try:
@@ -46,6 +69,8 @@ def create_app(settings: Settings | None = None, *,
         finally:
             if run_scheduler_loop:
                 await app_scheduler.stop()
+            if messaging is not None:
+                await messaging.close()
             if service is None:
                 await app_service.close()
 

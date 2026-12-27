@@ -1,6 +1,6 @@
 """崩溃模拟 worker：在独立进程中运行一个工作流，供 kill -9 断点恢复测试使用。
 
-用法：python -m tests._crash_worker <db_path> <trace_dir> <counter_log>
+用法：python -m tests._crash_worker <trace_dir> <counter_log>（PostgreSQL 测试 schema 由 tests.conftest 固定）
 """
 
 from __future__ import annotations
@@ -8,9 +8,9 @@ from __future__ import annotations
 import asyncio
 import sys
 
+from tests.conftest import TEST_DB_URL, TEST_SCHEMA, make_test_store
 from workflow_engine.config import load_settings
 from workflow_engine.engine.service import WorkflowService
-from workflow_engine.store.sqlite import SQLiteStore
 from workflow_engine.trace import TraceWriter
 
 WORKFLOW_YAML = """
@@ -49,15 +49,16 @@ def _make_tools(counter_log: str) -> dict:
     }
 
 
-async def main(db_path: str, trace_dir: str, counter_log: str) -> None:
+async def main(trace_dir: str, counter_log: str) -> None:
     settings = load_settings(env={
-        "DATABASE_URL": f"sqlite:///{db_path}",
+        "AICODING_L3_DATABASE_URL": TEST_DB_URL,
+        "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": trace_dir,
         "AICODING_RETRY_BACKOFF_SECONDS": "0",
     })
     service = WorkflowService(
         settings=settings,
-        store=SQLiteStore(db_path),
+        store=make_test_store(),
         trace_writer=TraceWriter(trace_dir),
         tools=_make_tools(counter_log),
     )
@@ -70,4 +71,4 @@ async def main(db_path: str, trace_dir: str, counter_log: str) -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main(sys.argv[1], sys.argv[2], sys.argv[3]))
+    asyncio.run(main(sys.argv[1], sys.argv[2]))

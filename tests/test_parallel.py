@@ -13,7 +13,7 @@ from workflow_engine.models.execution import RunStatus, StepStatus
 from workflow_engine.models.workflow import BranchSpec, StepSpec, StepType
 from workflow_engine.parser.yaml_parser import parse_workflow_text
 from workflow_engine.steps import ParallelStepExecutor, StepContext, StepExecutionError
-from workflow_engine.store.sqlite import SQLiteStore
+from tests.conftest import TEST_DB_URL, TEST_SCHEMA, make_test_store
 from workflow_engine.trace import TraceWriter
 
 PARALLEL_YAML = """
@@ -48,12 +48,12 @@ steps:
 
 async def _build_service(tmp_path, tools: dict) -> WorkflowService:
     settings = load_settings(env={
-        "DATABASE_URL": f"sqlite:///{tmp_path / 'wf.db'}",
+        "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(tmp_path / "traces"),
         "AICODING_RETRY_BACKOFF_SECONDS": "0",
     })
     service = WorkflowService(settings=settings,
-                              store=SQLiteStore(str(tmp_path / "wf.db")),
+                              store=make_test_store(),
                               trace_writer=TraceWriter(tmp_path / "traces"),
                               tools=tools)
     await service.initialize()
@@ -156,13 +156,13 @@ async def test_parallel_without_branch_runner_non_retryable(tmp_path) -> None:
     """缺少 branch_runner 时并行步骤抛不可重试错误。"""
     from workflow_engine.idempotency.manager import IdempotencyManager
 
-    store = SQLiteStore(str(tmp_path / "x.db"))
+    store = make_test_store()
     await store.initialize()
     spec = parse_workflow_text(PARALLEL_YAML)
     parallel_step = spec.step_map()["research"]
     context = StepContext(
         run_id="run_1", step_id="research", spec=parallel_step,
-        settings=load_settings(env={"DATABASE_URL": f"sqlite:///{tmp_path / 'x.db'}",
+        settings=load_settings(env={"DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
                                     "AICODING_TRACE_DIR": str(tmp_path / "traces")}),
         trace_writer=TraceWriter(tmp_path / "traces"),
         idempotency_manager=IdempotencyManager(store),

@@ -7,7 +7,7 @@ import pytest
 from workflow_engine.config import load_settings
 from workflow_engine.engine.service import WorkflowService
 from workflow_engine.models.execution import RunStatus, StepStatus
-from workflow_engine.store.sqlite import SQLiteStore
+from tests.conftest import TEST_DB_URL, TEST_SCHEMA, make_test_store
 from workflow_engine.trace import TraceWriter
 
 THREE_STEP_YAML = """
@@ -37,11 +37,11 @@ steps:
 
 async def _build_service(tmp_path) -> WorkflowService:
     settings = load_settings(env={
-        "DATABASE_URL": f"sqlite:///{tmp_path / 'wf.db'}",
+        "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(tmp_path / "traces"),
     })
     service = WorkflowService(settings=settings,
-                              store=SQLiteStore(str(tmp_path / "wf.db")),
+                              store=make_test_store(),
                               trace_writer=TraceWriter(tmp_path / "traces"))
     await service.initialize()
     return service

@@ -25,8 +25,8 @@ python -m workflow_engine check
 输出示例：
 
 ```
-[OK] 配置加载成功: port=8300 db=sqlite
-[OK] 存储初始化成功: sqlite
+[OK] 配置加载成功: port=8300 db=postgresql schema=l3
+[OK] 存储初始化成功: postgresql
 [OK] Trace 目录可用: ./traces
 [WARN] L1 模型网关 不可达（可用 mock 步骤独立运行）: http://127.0.0.1:8100/v1/models (...)
 [WARN] L2 Agent 运行时 不可达（可用 mock 步骤独立运行）: http://127.0.0.1:8200/healthz (...)
