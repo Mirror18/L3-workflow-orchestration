@@ -25,3 +25,4 @@
 - 阶段实施记录（目标/实施/问题/验收）：[`../phase-reports/`](../phase-reports/)
 - 综合验收报告：[`../project_report.md`](../project_report.md)
 - 技术契约：[`../reference/`](../reference/)
+- [测试设计与目录架构](testing-architecture.md)：测试分层、l3_test 隔离、真实 SIGKILL 恢复测试与扩展规范

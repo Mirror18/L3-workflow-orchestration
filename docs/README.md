@@ -72,6 +72,7 @@
 - [系统架构与层间协作考量](explanation/architecture-decisions.md)
   - 为什么自研极简引擎而非集成 Temporal/Airflow
   - L3 与 L1 模型网关、L2 Agent 运行时的边界切分
+- [测试设计与测试目录架构](explanation/testing-architecture.md)：测试分层、l3_test 隔离、真实 SIGKILL 恢复测试与扩展规范
 
 ---
 
