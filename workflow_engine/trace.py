@@ -25,6 +25,7 @@ VALID_KINDS = {
     "workflow_run",
     "approval",
     "eval",
+    "app_task",
 }
 
 
