@@ -45,9 +45,9 @@ run = await service.resume(run_id)
 
 ```bash
 # 1. 跑一个 3 步工作流（第 2 步会阻塞，便于 kill）
-.venv/bin/python -m tests._crash_worker data/crash.db traces data/counters.log &
+.venv/bin/python -m tests.helpers._crash_worker traces data/counters.log &
 # 2. 等 counters.log 出现 start:s2 后强杀
-pkill -9 -f tests._crash_worker
+pkill -9 -f tests.helpers._crash_worker
 
 # 3. 查看现场（status=RUNNING, current_step=s2）
 .venv/bin/python -m workflow_engine export <run_id>

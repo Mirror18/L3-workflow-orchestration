@@ -1,6 +1,6 @@
 """崩溃模拟 worker：在独立进程中运行一个工作流，供 kill -9 断点恢复测试使用。
 
-用法：python -m tests._crash_worker <trace_dir> <counter_log>（PostgreSQL 测试 schema 由 tests.conftest 固定）
+用法：python -m tests.helpers._crash_worker <trace_dir> <counter_log>（PostgreSQL 测试 schema 由 tests.conftest 固定）
 """
 
 from __future__ import annotations

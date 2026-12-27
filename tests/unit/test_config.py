@@ -121,7 +121,7 @@ def test_dotenv_file_provides_local_fallback() -> None:
     """层根目录 .env 存在并包含数据库/RabbitMQ 默认兜底配置。"""
     from workflow_engine.config import _dotenv_values
 
-    env_file = Path(__file__).resolve().parents[1] / ".env"
+    env_file = Path(__file__).resolve().parents[2] / ".env"
     assert env_file.is_file()
     values = _dotenv_values()
     assert values["AICODING_L3_DATABASE_URL"].startswith(("postgresql://", "postgres://"))

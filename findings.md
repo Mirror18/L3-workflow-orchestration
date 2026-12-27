@@ -50,7 +50,7 @@
 - 收集用例总数：218。
 
 ### 3. 真实进程 kill 恢复实测
-- `tests/_crash_worker.py` 子进程执行 3 步工作流，第 2 步阻塞 2s；
+- `tests/helpers/_crash_worker.py` 子进程执行 3 步工作流，第 2 步阻塞 2s；
   测试轮询 `counters.log` 出现 `start:s2` 后发 `SIGKILL`。
 - 重启后现场：`workflow_runs.status = RUNNING`、`current_step = s2`、
   `step_runs` 中 s1 为 `COMPLETED`、s2 为 `RUNNING`（孤儿）。

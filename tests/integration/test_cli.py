@@ -205,12 +205,12 @@ def test_serve_command_boots_http_server(cli_env: Path, monkeypatch) -> None:
         **__import__("os").environ,
         "DATABASE_URL": TEST_DB_URL, "AICODING_L3_DB_SCHEMA": TEST_SCHEMA,
         "AICODING_TRACE_DIR": str(cli_env / "traces"),
-        "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
+        "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
     }
     proc = subprocess.Popen(
         [sys.executable, "-m", "workflow_engine", "serve", "--host", "127.0.0.1",
          "--port", str(port)],
-        env=env, cwd=str(Path(__file__).resolve().parents[1]),
+        env=env, cwd=str(Path(__file__).resolve().parents[2]),
         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
     try:
@@ -241,7 +241,7 @@ def test_python_module_entry_invokes_cli() -> None:
     proc = subprocess.run(
         [sys.executable, "-m", "workflow_engine", "--help"],
         capture_output=True, text=True,
-        cwd=str(Path(__file__).resolve().parents[1]),
+        cwd=str(Path(__file__).resolve().parents[2]),
     )
     assert proc.returncode == 0
     assert "wf" in proc.stdout or "workflow" in proc.stdout.lower()

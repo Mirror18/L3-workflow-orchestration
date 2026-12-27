@@ -22,7 +22,7 @@ from workflow_engine.parser.yaml_parser import load_workflow_file
 from tests.conftest import TEST_DB_URL, TEST_SCHEMA, make_test_store
 from workflow_engine.trace import TraceWriter
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES_DIR = REPO_ROOT / "examples" / "workflows"
 
 
@@ -70,7 +70,7 @@ async def test_boundary_1_durable_persistence_after_kill(tmp_path: Path) -> None
     env = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
 
     proc = subprocess.Popen(
-        [sys.executable, "-m", "tests._crash_worker", str(trace_dir), str(counter_log)],
+        [sys.executable, "-m", "tests.helpers._crash_worker", str(trace_dir), str(counter_log)],
         env=env, cwd=str(REPO_ROOT),
     )
     try:

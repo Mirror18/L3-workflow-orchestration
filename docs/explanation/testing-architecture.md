@@ -22,9 +22,9 @@
 
 | 层级 | 目标 | 文件 |
 |---|---|---|
-| 单元测试 | DSL 解析/校验、表达式求值/模板、状态机转换矩阵、重试策略、cron 计算、Trace 格式、幂等键生成 | `test_parser.py`、`test_expression.py`、`test_state_machine.py`、`test_retry.py`、`test_scheduler.py`（纯函数部分）、`test_trace.py`、`test_idempotency.py`（纯逻辑） |
-| 集成测试 | PostgreSQL Store/并发锁/事务、执行器各步骤类型、审批、并行、幂等、调度、API、CLI | `test_store.py`、`test_executor.py`、`test_steps.py`、`test_approval.py`、`test_parallel.py`、`test_idempotency.py`、`test_scheduler.py`、`test_api.py`、`test_cli.py`、`test_durable_recovery.py` |
-| 端到端（e2e） | BOUNDARY 六项验收、示例工作流、mock L1 网关、真实服务子进程启动与 HTTP 契约 | `test_e2e_integration.py`（`pytestmark = pytest.mark.e2e`） |
+| 单元测试 | DSL 解析/校验、表达式求值/模板、状态机转换矩阵、重试策略、cron 计算、Trace 格式、幂等键生成 | `unit/test_parser.py`、`unit/test_expression.py`、`unit/test_state_machine.py`、`integration/test_retry.py`、`integration/test_scheduler.py`（纯函数部分）、`unit/test_trace.py`、`integration/test_idempotency.py`（纯逻辑） |
+| 集成测试 | PostgreSQL Store/并发锁/事务、执行器各步骤类型、审批、并行、幂等、调度、API、CLI | `integration/test_store.py`、`integration/test_executor.py`、`integration/test_steps.py`、`integration/test_approval.py`、`integration/test_parallel.py`、`integration/test_idempotency.py`、`integration/test_scheduler.py`、`integration/test_api.py`、`integration/test_cli.py`、`integration/test_durable_recovery.py` |
+| 端到端（e2e） | BOUNDARY 六项验收、示例工作流、mock L1 网关、真实服务子进程启动与 HTTP 契约 | `e2e/test_e2e_integration.py`（`pytestmark = pytest.mark.e2e`） |
 
 `pytest.ini` 注册 `unit` / `integration` / `e2e` 标记。
 
@@ -35,40 +35,34 @@ L3-workflow-orchestration/
 ├── pytest.ini
 ├── migrations/V1__init_schema.sql     # 测试 schema l3_test 的 DDL 来源
 └── tests/
-    ├── conftest.py                    # l3_test 建表/逐用例 TRUNCATE/session 删除；store、make_test_store、配置与 Trace 夹具
-    ├── _crash_worker.py               # 独立进程工作流 worker（kill -9 恢复测试用；通过环境变量连接 l3_test）
-    ├── test_parser.py                 # YAML/JSON DSL 解析、语法错误、结构校验、环检测、分支/并行校验、拓扑排序
-    ├── test_expression.py             # 比较/逻辑/成员/三元表达式、模板渲染、未定义引用、危险表达式拦截
-    ├── test_state_machine.py          # Run 6 状态、Step 7 状态的全部合法/非法转换矩阵、终态判定
-    ├── test_store.py                  # PG Store CRUD、checkpoint 原子性、并发状态更新、JSONB 嵌套往返、幂等/审批/调度存储
-    ├── test_idempotency.py            # 参数摘要稳定、键生成、PENDING/COMPLETED/FAILED 生命周期、缓存复用与冲突
-    ├── test_retry.py                  # 重试退避计算、最大重试、不可重试错误、超时可重试、手动 resume 重跑
-    ├── test_executor.py               # 线性/条件工作流执行、上下文回填、注册更新、Trace 事件
-    ├── test_steps.py                  # llm / tool(本地/HTTP/自定义/幂等) / agent / condition 步骤与错误处理
-    ├── test_approval.py               # 审批挂起、approve 唤醒、reject 目标分支、无目标失败、错误码、Trace
-    ├── test_parallel.py               # 并行分支并发/失败/单分支/分支内串行/步骤持久化/无 runner 降级
-    ├── test_scheduler.py              # cron 校验/下次时间/到期判断、注册/激活/暂停、fire/tick、后台循环启停
-    ├── test_durable_recovery.py       # 崩溃模拟、恢复管理器、未完成 run 检测、幂等复用、Suspended 恢复、真实 kill -9 重启
-    ├── test_api.py                    # FastAPI：workflow 注册/查询、触发/详情/导出/恢复/取消、审批、调度 CRUD、错误码
-    ├── test_cli.py                    # wf check/run/resume/approve/export/serve 子命令、JSON 输出与退出码
-    ├── test_trace.py                  # trace_id 归一化、workflow/step/approval 事件字段、JSONL 追加与目录创建
-    └── test_e2e_integration.py        # BOUNDARY 验收 1–6、示例工作流、mock L1 网关、子进程 serve 契约
+    ├── __init__.py
+    ├── conftest.py                    # l3_test 建表/逐用例 TRUNCATE/session 删除；store、工厂、配置、Trace
+    ├── helpers/
+    │   ├── __init__.py
+    │   └── _crash_worker.py           # 独立进程 worker（kill -9 恢复测试；连接 l3_test）
+    ├── unit/                          # 纯逻辑：配置、DSL 解析、表达式、状态机、Trace
+    │   ├── test_config.py
+    │   ├── test_parser.py
+    │   ├── test_expression.py
+    │   ├── test_state_machine.py
+    │   └── test_trace.py
+    ├── integration/                   # PG Store、执行器、步骤、审批、并行、重试、幂等、调度、API、CLI、恢复
+    │   ├── test_store.py
+    │   ├── test_executor.py
+    │   ├── test_steps.py
+    │   ├── test_approval.py
+    │   ├── test_parallel.py
+    │   ├── test_retry.py
+    │   ├── test_idempotency.py
+    │   ├── test_scheduler.py
+    │   ├── test_api.py
+    │   ├── test_cli.py
+    │   └── test_durable_recovery.py
+    └── e2e/                           # BOUNDARY 验收、示例工作流、mock L1、子进程 serve 契约
+        └── test_e2e_integration.py
 ```
 
-### 关键夹具与隔离
-
-- `tests/conftest.py`
-  - `TEST_DB_URL` / `TEST_SCHEMA=l3_test`；session 启动用 `migrations/V1__init_schema.sql` 重建 `l3_test`，结束 DROP；
-  - autouse `_clean_tables`：每用例前后 `TRUNCATE workflows, workflow_runs, step_runs, approvals,
-    idempotency_records, schedules CASCADE`；
-  - `store`：已 `initialize()` 的 `PostgresStore`，测试结束 `close()`；`make_test_store()`：等价工厂；
-  - `trace_writer` / `tmp_trace_dir`：临时目录 Trace；`test_settings`：指向测试库和临时 Trace 的 `Settings`；
-  - 测试进程清除 `AICODING_RABBITMQ_URL`/`AICODING_MQ_URL`，避免外部 MQ 影响测试。
-- `tests/_crash_worker.py`
-  - 由 `test_durable_recovery.py` / `test_e2e_integration.py` 通过 `python -m tests._crash_worker <trace_dir> <counter_log>` 启动；
-  - 使用同一测试 schema 执行三步工作流；父进程等待其进入耗时的第 2 步后 `SIGKILL`，再新建 `WorkflowService` 恢复，
-    通过外部计数日志断言 s1 未重跑、s2 重试完成。
-- 网络替身：`httpx.MockTransport` 模拟 L1 OpenAI 网关与 L2 Agent 响应；本地 `tools` 字典注入工具函数。
+> 目录按 `unit/`、`integration/`、`e2e/` 分层组织；公共夹具在 `tests/conftest.py`，替身在 `tests/stubs/` / `tests/fakes.py`，辅助脚本在 `tests/helpers/`。pytest 从 `tests/` 递归收集。
 
 ## 4. 覆盖重点
 
@@ -81,7 +75,7 @@ L3-workflow-orchestration/
 
 ## 5. 扩展规范
 
-- 新增步骤类型：在对应 `test_steps.py` 增加成功/失败/不可重试/幂等/Trace 用例；涉及新状态转换同步更新 `test_state_machine.py`；
-- 修改执行/恢复逻辑：必须补 `test_durable_recovery.py` 的崩溃/恢复用例，并保留真实子进程 kill 测试；
+- 新增步骤类型：在对应 `integration/test_steps.py` 增加成功/失败/不可重试/幂等/Trace 用例；涉及新状态转换同步更新 `unit/test_state_machine.py`；
+- 修改执行/恢复逻辑：必须补 `integration/test_durable_recovery.py` 的崩溃/恢复用例，并保留真实子进程 kill 测试；
 - 存储 schema 变更：新增 `migrations/V*.sql`，并更新 `tests/conftest.py` 读取路径（自动应用全部迁移时保持顺序）；
 - 新增外部依赖调用：优先用 `httpx.MockTransport`/注入函数，保证测试无网络、无外部 MQ。

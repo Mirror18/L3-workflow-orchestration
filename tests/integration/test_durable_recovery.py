@@ -274,11 +274,11 @@ async def test_real_process_kill_resume_from_checkpoint(tmp_path) -> None:
     db_path = tmp_path / "kill.db"
     trace_dir = tmp_path / "traces"
     counter_log = tmp_path / "counters.log"
-    env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
+    env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[2]))
 
     proc = subprocess.Popen(
-        [sys.executable, "-m", "tests._crash_worker", str(trace_dir), str(counter_log)],
-        env=env, cwd=str(Path(__file__).resolve().parents[1]),
+        [sys.executable, "-m", "tests.helpers._crash_worker", str(trace_dir), str(counter_log)],
+        env=env, cwd=str(Path(__file__).resolve().parents[2]),
     )
     try:
         deadline = time.time() + 15
