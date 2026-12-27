@@ -19,7 +19,7 @@
   - 私有内部方法与变量：前缀 `_`
 - **无隐式全局状态**：Store、Service、Executor、TraceWriter 均作为依赖显式注入；严禁在模块级别创建带连接池或文件句柄的单例。
 - **外部依赖白名单**：
-  - 允许运行期依赖：`fastapi`, `uvicorn`, `httpx`, `pydantic`, `pyyaml`, `croniter`, `asyncpg`, `aiosqlite`。
+  - 允许运行期依赖：`fastapi`, `uvicorn`, `httpx`, `pydantic`, `pyyaml`, `croniter`, `asyncpg`（SQLite 已退役）。
   - **严禁引入高层重型工作流/Agent 框架**：严禁引入 LangChain / LangGraph / Temporal / Prefect / Airflow / Celery。L3 的核心机制（Durable、状态机、重试、审批）必须自行构建以保证极简与透明度。
 - **错误处理规范**：
   - 统一 HTTP 错误结构：`{"error": {"message": str, "type": str, "code": str}}`；
@@ -36,7 +36,7 @@
 - **运行命令**：在项目根目录运行 `.venv/bin/python -m pytest -q`。
 - **测试目录结构**：
   - `tests/test_parser.py`：DSL 解析、语法校验、有向无环图循环依赖检测；
-  - `tests/test_store.py`：存储层（SQLite 与 PostgreSQL）的增删改查、事务与并发更新测试；
+  - `tests/test_store.py`：存储层（PostgreSQL 测试 schema）的增删改查、事务与并发更新测试；
   - `tests/test_state_machine.py`：状态转换与非法状态拦截；
   - `tests/test_steps.py`：各个步骤执行器的单测（Stub 模式测试 LLM、Tool、Agent 调用）；
   - `tests/test_durable_recovery.py`：**核心验收单测**，模拟在第 N 步抛出异常或进程中断后恢复，验证断点续跑与已完成步骤不重跑；
@@ -46,7 +46,7 @@
   - `tests/test_scheduler.py`：Cron 表达式解析与定时触发调度；
   - `tests/test_e2e_integration.py`：端到端工作流闭环验证。
 - **测试隔离与可重复性**：
-  - 单测默认使用 SQLite 临时数据库或内存数据库（`tests/conftest.py` 提供 fixture），无需依赖外部 PostgreSQL 服务即可快速运行全量单测；
+  - 单测使用 PostgreSQL 测试 schema（`tests/conftest.py` 提供 fixture），需本地基础设施已启动；
   - 提供带环境变量检查的可选 PostgreSQL 测试（本地起 PostgreSQL 容器时执行真实 Durable 验收）；
   - 所有 HTTP 外部依赖（L1/L2）在单元测试中必须使用 `httpx.MockTransport` 或 stub 服务，严禁在 CI/单测中打真实公网。
 
@@ -71,7 +71,7 @@
 | 阶段 | 交付物清单 | 验收标准（DoD） |
 |---|---|---|
 | **P0: 架构与项目骨架** | `ARCHITECTURE.md`、`CONVENTIONS.md`、`task_plan.md`、`findings.md`、`progress.md`、`requirements.txt`、`pyproject.toml`、`docs/README.md` | 子仓库结构就绪，环境安装通过，基础规划文档齐全 |
-| **P1: 基础设施与存储层** | `config.py`、`models/`、`trace.py`、`store/base.py`、`store/sqlite.py`、`store/postgres.py`、基础数据表初始化与迁移 | Store 单元测试全绿；支持工作流元数据与运行状态存取；Trace JSONL 追加符合标准 |
+| **P1: 基础设施与存储层** | `config.py`、`models/`、`trace.py`、`store/base.py`、`store/postgres.py`、基础数据表初始化与迁移 | Store 单元测试全绿；支持工作流元数据与运行状态存取；Trace JSONL 追加符合标准 |
 | **P2: DSL 引擎与步骤体系** | `parser/yaml_parser.py`、`parser/expression.py`、`idempotency/manager.py`、`steps/` 各类执行器 | DSL 解析成功，循环依赖被识别拦截；表达式求值安全无漏洞；LLM/Tool/Agent 步骤单测全绿；幂等拦截有效 |
 | **P3: 核心状态机与审批流** | `engine/state_machine.py`、`engine/executor.py`、`engine/service.py`、`steps/approval_step.py` | 串行执行完整走通；`approval` 步骤触发自动挂起；提交 approve/reject 驱动后续流转；失败步骤按策略重试 |
 | **P4: Durable 恢复与并行** | `engine/recovery.py`、`steps/parallel_step.py`、恢复测试套件 | 进程中断崩溃后，`resume` 成功从断点步骤继续，已完成步骤绝不重复执行；`parallel` 分支并发执行与汇聚正常 |

@@ -25,7 +25,7 @@ class ConflictError(StoreError):
 
 
 class WorkflowStore(ABC):
-    """持久化存储抽象接口（SQLite / PostgreSQL 双实现）。"""
+    """持久化存储抽象接口（当前唯一实现：PostgreSQL / asyncpg）。"""
 
     @abstractmethod
     async def initialize(self) -> None:

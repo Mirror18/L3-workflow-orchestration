@@ -46,7 +46,7 @@ api/  ──────────▶ engine/service.py（WorkflowService 门�
         │               .py             .py            模板）         approval/condition/
         │                                                           parallel）
         ▼
- store/（SQLite + PostgreSQL 双驱动） · trace.py · idempotency/ · scheduler/cron.py
+ store/（PostgreSQL / asyncpg） · trace.py · idempotency/ · scheduler/cron.py
 ```
 
 单向依赖：`cli → api → engine/service → {engine, parser, steps, store, trace, idempotency, scheduler} → models`；

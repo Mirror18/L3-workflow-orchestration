@@ -212,9 +212,16 @@ def load_settings(
         if raw is not None and raw != "":
             merged[field] = raw
 
-    # 兼容通用变量名（仅当层专属变量未设置时）
-    if not environment.get("AICODING_L3_DATABASE_URL") and environment.get("DATABASE_URL"):
-        merged["database_url"] = environment["DATABASE_URL"]
+    # 兼容通用变量名（仅当层专属变量未设置时）：AICODING_DATABASE_URL 优先于 DATABASE_URL
+    if not environment.get("AICODING_L3_DATABASE_URL"):
+        generic_url = (
+            environment.get("AICODING_DATABASE_URL")
+            or environment.get("DATABASE_URL")
+            or path_env.get("AICODING_DATABASE_URL")
+            or path_env.get("DATABASE_URL")
+        )
+        if generic_url:
+            merged["database_url"] = generic_url
     if not environment.get("AICODING_RABBITMQ_URL") and environment.get("AICODING_MQ_URL"):
         merged["mq_url"] = environment["AICODING_MQ_URL"]
 

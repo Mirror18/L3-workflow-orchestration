@@ -22,7 +22,7 @@ L3 工作流编排引擎（`L3-workflow-orchestration`）定位为**让 Agent �
 │  DSL 解析 ──▶ 状态机调度 ──▶ 步骤执行 ──▶ Checkpoint 持久化      │
 │     ▲              │              │                 │            │
 │     │              │              ├─▶ LLM 步骤      │ (PostgreSQL│
-│   YAML/JSON    恢复/重试/审批     ├─▶ Agent 步骤    │  / SQLite) │
+│   YAML/JSON    恢复/重试/审批     ├─▶ Agent 步骤    │(PostgreSQL)│
 │   Workflow        HITL            ├─▶ Tool(幂等)    │            │
 │                                   ├─▶ Condition     ▼            │
 │                                   └─▶ Parallel ──▶ Trace JSONL   │
@@ -73,10 +73,10 @@ workflow_engine/engine/service.py        WorkflowService：对外核心服务门
         │
         ├──────────────▶ workflow_engine/scheduler/cron.py      Cron 定时调度器
         ├──────────────▶ workflow_engine/idempotency/manager.py 幂等管理器（键生成、检查与锁定）
-        ├──────────────▶ workflow_engine/store/                 持久化层（PostgreSQL 主存储 + SQLite 双适配）
+        ├──────────────▶ workflow_engine/store/                 持久化层（PostgreSQL / asyncpg 单一实现）
         │                  ├── base.py                          WorkflowStore 协议定义
         │                  ├── postgres.py                      PostgreSQL 实现（生产/Durable 标准）
-        │                  └── sqlite.py                        SQLite 实现（免外部服务单测/本地单机）
+        │                  └── postgres.py                      PostgreSQL 实现（asyncpg 连接池）
         ├──────────────▶ workflow_engine/trace.py               JSONL Trace 写入（L3 事件契约）
         ├──────────────▶ workflow_engine/config.py              TOML + env 配置（Pydantic 强校验）
         └──────────────▶ workflow_engine/models/                纯数据模型定义（无外部依赖）
@@ -181,11 +181,11 @@ StepRun 状态流转：
 
 支持双存储驱动（统一满足 `WorkflowStore` 接口）：
 1. **PostgreSQL**（默认生产方案）：基于 `asyncpg`，具备事务与连接池；
-2. **SQLite**（轻量开发方案）：基于标准库或 `aiosqlite`，单文件/内存秒级建表，供单元测试和无外部服务环境使用。
+2. **SQLite 已彻底退役**：历史单文件实现已移除，测试与运行统一使用 PostgreSQL 测试 schema（`l3_test`）。
 
 ### 核心表结构
 
-完整的 6 表双 DDL（SQLite `TEXT`/`INTEGER` 与 PostgreSQL `JSONB`/`BOOLEAN` 对照）、
+完整的 6 表 DDL（PostgreSQL `JSONB`/`BOOLEAN` / `BIGSERIAL`）、
 索引现状、字段枚举与 Checkpoint 事务语义见 [`docs/reference/database-schema.md`](docs/reference/database-schema.md)。
 
 1. `workflows`：`id`, `name`, `version`, `spec_json`, `created_at`, `updated_at`
