@@ -39,8 +39,11 @@ async def _tool_add(args: dict[str, Any]) -> dict[str, Any]:
 
 
 
-def _validate_public_url(url: str) -> None:
-    """SSRF 防护：拒绝私网/环回/保留地址与非 http(s) 协议。"""
+def _validate_public_url(url: str, allowed_extra: list[str] | None = None) -> None:
+    """SSRF 防护：拒绝私网/环回/保留地址与非 http(s) 协议。
+
+    白名单项可以是 host（`l4-app`）或精确 origin（`http://127.0.0.1:8400`，只信任该 scheme+host+port）。
+    """
     import ipaddress, socket
     from urllib.parse import urlparse
     parsed = urlparse(url)
@@ -49,7 +52,9 @@ def _validate_public_url(url: str) -> None:
     import os
     host = (parsed.hostname or "").lower()
     allowed = {h.strip().lower() for h in os.environ.get("AICODING_SSRF_ALLOWED_HOSTS", "").split(",") if h.strip()}
-    if host in allowed:
+    allowed.update(str(h).strip().lower() for h in (allowed_extra or []) if str(h).strip())
+    origin = f"{parsed.scheme}://{parsed.netloc}".lower()
+    if host in allowed or origin in allowed:
         return
     if not host or host == "localhost" or host.endswith(".localhost") or host.endswith(".local") or parsed.username or parsed.password:
         raise NonRetryableStepError(f"HTTP 工具禁止访问本地主机: {host}")
@@ -178,7 +183,7 @@ class ToolStepExecutor:
         """执行 HTTP 工具调用。"""
         settings = context.settings
         url = render_value(params["url"], context.variables_for_expression())
-        _validate_public_url(url)
+        _validate_public_url(url, settings.ssrf_allowed_hosts if settings else None)
         method = str(params.get("method", "POST")).upper()
         headers = {
             "Content-Type": "application/json",

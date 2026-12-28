@@ -78,6 +78,21 @@ class Settings(BaseModel):
         default=1000, ge=1, description="单次运行最大步进次数（防止无限循环）"
     )
     mq_url: str | None = Field(default=None, description="RabbitMQ URL；为空则禁用 MQ")
+    ssrf_allowed_hosts: list[str] = Field(
+        default_factory=list,
+        description="SSRF 白名单：host 名或 origin（http://host:port）；内部可信回调（如 L4 回调）在此声明",
+    )
+
+    @field_validator("ssrf_allowed_hosts", mode="before")
+    @classmethod
+    def _parse_ssrf_allowed_hosts(cls, value: Any) -> list[str]:
+        if value is None or value == "":
+            return []
+        if isinstance(value, str):
+            return [item.strip().lower() for item in value.split(",") if item.strip()]
+        if isinstance(value, (list, tuple)):
+            return [str(item).strip().lower() for item in value if str(item).strip()]
+        raise ConfigError(f"ssrf_allowed_hosts 必须为逗号分隔字符串或列表: {value!r}")
 
     @field_validator("database_url")
     @classmethod
@@ -135,6 +150,7 @@ _TOML_ENV_KEYS = {
     "default_retry_backoff_seconds": "AICODING_RETRY_BACKOFF_SECONDS",
     "max_steps_per_run": "AICODING_MAX_STEPS_PER_RUN",
     "mq_url": "AICODING_RABBITMQ_URL",
+    "ssrf_allowed_hosts": "AICODING_SSRF_ALLOWED_HOSTS",
 }
 
 
@@ -149,6 +165,7 @@ _NACOS_L3_KEYS = {
     "http_timeout_seconds": "aicoding.engine.http-timeout-seconds",
     "default_retry_backoff_seconds": "aicoding.engine.default-retry-backoff-seconds",
     "max_steps_per_run": "aicoding.engine.max-steps-per-run",
+    "ssrf_allowed_hosts": "aicoding.engine.ssrf-allowed-hosts",
 }
 
 

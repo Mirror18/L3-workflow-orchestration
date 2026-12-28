@@ -266,19 +266,21 @@ class PostgresStore(WorkflowStore):
             )
             for key, vtype, encoded in encode_dict(params):
                 await conn.execute(
-                    """INSERT INTO workflow_node_io (node_id, direction, item_key, item_type, item_value)
-                       VALUES ($1,'params',$2,$3,$4)
-                       ON CONFLICT (node_id, direction, item_key) DO UPDATE
+                    """INSERT INTO workflow_node_io
+                       (workflow_id, node_id, direction, item_key, item_type, item_value)
+                       VALUES ($1,$2,'params',$3,$4,$5)
+                       ON CONFLICT (workflow_id, node_id, direction, item_key) DO UPDATE
                             SET item_type=EXCLUDED.item_type, item_value=EXCLUDED.item_value""",
-                    node_id, key, vtype, encoded,
+                    workflow_id, node_id, key, vtype, encoded,
                 )
             for key, vtype, encoded in encode_dict(step.get("input") or {}):
                 await conn.execute(
-                    """INSERT INTO workflow_node_io (node_id, direction, item_key, item_type, item_value)
-                       VALUES ($1,'input',$2,$3,$4)
-                       ON CONFLICT (node_id, direction, item_key) DO UPDATE
+                    """INSERT INTO workflow_node_io
+                       (workflow_id, node_id, direction, item_key, item_type, item_value)
+                       VALUES ($1,$2,'input',$3,$4,$5)
+                       ON CONFLICT (workflow_id, node_id, direction, item_key) DO UPDATE
                             SET item_type=EXCLUDED.item_type, item_value=EXCLUDED.item_value""",
-                    node_id, key, vtype, encoded,
+                    workflow_id, node_id, key, vtype, encoded,
                 )
             # 分支（parallel）
             for b_order, branch in enumerate(step.get("branches") or []):
@@ -308,12 +310,12 @@ class PostgresStore(WorkflowStore):
                     for key, vtype, encoded in encode_dict(b_step.get("params") or {}):
                         await conn.execute(
                             """INSERT INTO workflow_node_io
-                               (node_id, direction, item_key, item_type, item_value)
-                               VALUES ($1,'params',$2,$3,$4)
-                               ON CONFLICT (node_id, direction, item_key) DO UPDATE
+                               (workflow_id, node_id, direction, item_key, item_type, item_value)
+                               VALUES ($1,$2,'params',$3,$4,$5)
+                               ON CONFLICT (workflow_id, node_id, direction, item_key) DO UPDATE
                                     SET item_type=EXCLUDED.item_type,
                                         item_value=EXCLUDED.item_value""",
-                            b_node_id, key, vtype, encoded,
+                            workflow_id, b_node_id, key, vtype, encoded,
                         )
             # 边（next / reject_target）
             for target in (step.get("next"), step.get("reject_target")):
@@ -343,7 +345,7 @@ class PostgresStore(WorkflowStore):
         io_rows = await conn.fetch(
             """SELECT n.node_id, io.direction, io.item_key, io.item_type, io.item_value
                FROM workflow_node_io io
-               JOIN workflow_nodes n ON n.node_id = io.node_id
+               JOIN workflow_nodes n ON n.node_id = io.node_id AND n.workflow_id = io.workflow_id
                WHERE n.workflow_id = $1""",
             workflow_id,
         )
