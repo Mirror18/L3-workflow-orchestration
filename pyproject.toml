@@ -18,6 +18,7 @@ dependencies = [
     "croniter>=2.0.0",
     "asyncpg>=0.29.0",
     "aio-pika>=9.4",
+    "redis>=5.0",
 ]
 
 [project.scripts]

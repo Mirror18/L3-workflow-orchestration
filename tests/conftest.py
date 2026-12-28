@@ -19,7 +19,7 @@ TEST_DB_URL = os.environ.get(
     "AICODING_TEST_POSTGRES_URL", "postgresql://aicoding:aicoding@127.0.0.1:55432/aicoding"
 )
 TEST_SCHEMA = "l3_test"
-MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "V1__init_schema.sql"
+MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations"
 
 # 让 CLI/子进程默认也指向同一测试库
 os.environ.setdefault("AICODING_L3_DATABASE_URL", TEST_DB_URL)
@@ -28,10 +28,17 @@ os.environ.pop("AICODING_RABBITMQ_URL", None)
 os.environ.pop("AICODING_MQ_URL", None)
 
 _TABLES = (
-    "workflows",
+    "workflow_edges",
+    "workflow_node_io",
+    "workflow_node_branches",
+    "workflow_nodes",
+    "workflow_metadata",
+    "workflow_run_variables",
     "workflow_runs",
+    "workflows",
     "step_runs",
     "approvals",
+    "approval_payload_items",
     "idempotency_records",
     "schedules",
 )
@@ -44,11 +51,12 @@ async def _ensure_schema() -> None:
         await conn.execute(f'CREATE SCHEMA IF NOT EXISTS "{TEST_SCHEMA}"')
         for table in _TABLES:
             await conn.execute(f'DROP TABLE IF EXISTS "{TEST_SCHEMA}".{table} CASCADE')
-        sql = MIGRATION.read_text(encoding="utf-8").replace("l3.", f"{TEST_SCHEMA}.")
-        for statement in sql.split(";"):
-            stmt = statement.strip()
-            if stmt:
-                await conn.execute(stmt)
+        for migration in sorted(MIGRATIONS_DIR.glob("V*__*.sql")):
+            sql = migration.read_text(encoding="utf-8").replace("l3.", f"{TEST_SCHEMA}.")
+            for statement in sql.split(";"):
+                stmt = statement.strip()
+                if stmt:
+                    await conn.execute(stmt)
     finally:
         await conn.close()
 
