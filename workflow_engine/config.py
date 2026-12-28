@@ -139,6 +139,8 @@ _TOML_ENV_KEYS = {
 
 
 _NACOS_L3_KEYS = {
+    "database_url": "aicoding.database.url",
+    "db_schema": "aicoding.server.db-schema",
     "gateway_url": "aicoding.gateway-url",
     "gateway_key": "aicoding.gateway-key",
     "default_model": "aicoding.engine.default-model",
