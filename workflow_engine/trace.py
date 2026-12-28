@@ -79,24 +79,32 @@ class TraceWriter:
             raise ValueError(f"非法 Trace kind: {kind}（合法值: {sorted(VALID_KINDS)}）")
         import os
         import sys
-        if os.environ.get("AICODING_TRACE_BACKEND", "file").lower() == "db":
+        use_db = False
+        try:
+            root = str(Path(__file__).resolve().parents[2])
+            if root not in sys.path:
+                sys.path.insert(0, root)
+            from platform_bridge.trace_client import backend
+            use_db = backend() == "db"
+        except Exception:  # noqa: BLE001
+            use_db = os.environ.get("AICODING_TRACE_BACKEND", "file").lower() == "db"
+        if use_db:
             try:
-                root = str(Path(__file__).resolve().parents[2])
-                if root not in sys.path:
-                    sys.path.insert(0, root)
                 from platform_bridge.trace_client import write_event
                 write_event({
                     "ts": utc_now_iso(), "trace_id": normalize_trace_id(trace_id),
                     "span_id": span_id or new_span_id(), "parent_id": parent_id,
                     "layer": LAYER, "kind": kind, "name": name, "model": model,
+                    "input_tokens": int(input_tokens), "output_tokens": int(output_tokens),
+                    "cost_usd": float(cost_usd),
                     "latency_ms": int(latency_ms), "status": status, "error": error,
                     "attrs": attrs or {},
-                })
+                }, trace_dir=self.trace_dir)
                 return {"trace_id": normalize_trace_id(trace_id), "span_id": span_id or new_span_id()}
             except Exception as exc:  # noqa: BLE001
                 import logging
                 logging.getLogger(__name__).warning(
-                    "event=degrade component=trace_db reason=insert_failed fallback=none trace_id=%s error=%s",
+                    "event=degrade component=trace_db reason=insert_failed fallback=jsonl trace_id=%s error=%s",
                     trace_id, exc)
         event: dict[str, Any] = {
             "ts": utc_now_iso(),

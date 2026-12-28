@@ -88,20 +88,19 @@ async def export_run(run_id: str, request: Request) -> Any:
         export = await service.export_run(run_id)
     except NotFoundError as exc:
         return not_found(str(exc))
-    import os
-    if os.environ.get("AICODING_STORAGE_BACKEND", "local").lower() == "service":
-        try:
-            import sys
-            from pathlib import Path as _Path
-            _root = str(_Path(__file__).resolve().parents[3])
-            if _root not in sys.path: sys.path.insert(0, _root)
-            from platform_bridge.storage_client import store_json
+    try:
+        import sys
+        from pathlib import Path as _Path
+        _root = str(_Path(__file__).resolve().parents[3])
+        if _root not in sys.path: sys.path.insert(0, _root)
+        from platform_bridge.storage_client import enabled as storage_enabled, store_json
+        if storage_enabled():
             store_json(f"default/{run_id}/workflow/export.json", export)
-        except Exception as exc:  # noqa: BLE001
-            import logging
-            logging.getLogger(__name__).warning(
-                "event=degrade component=storage reason=upload_failed fallback=local trace_id=%s error=%s",
-                request.headers.get("X-Trace-Id", ""), exc)
+    except Exception as exc:  # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).warning(
+            "event=degrade component=storage reason=upload_failed fallback=local trace_id=%s error=%s",
+            request.headers.get("X-Trace-Id", ""), exc)
     return export
 
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 
 import sys
@@ -18,6 +20,8 @@ from workflow_engine.config import Settings, load_settings
 from workflow_engine.engine.service import WorkflowService
 from workflow_engine.messaging import RabbitMQMessaging
 from workflow_engine.scheduler.cron import CronScheduler
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None, *,
@@ -58,16 +62,33 @@ def create_app(settings: Settings | None = None, *,
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         await app_service.initialize()
+        mq_start_task: asyncio.Task | None = None
+
+        async def _handle_job(payload: dict[str, Any]) -> None:
+            await app_service.start_run(
+                payload["workflow_id"],
+                inputs=payload.get("inputs") or {},
+            )
+
+        async def _start_messaging_resilient() -> None:
+            # 建连失败不阻塞服务启动：后台重试并在健康检查中暴露 mq 状态
+            while True:
+                try:
+                    await messaging.connect()  # type: ignore[union-attr]
+                    await messaging.start_consumer(_handle_job)  # type: ignore[union-attr]
+                    logger.info("RabbitMQ 已连接并启动定时任务队列消费者")
+                    return
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "event=degrade component=rabbitmq reason=connect_failed action=retry_in_5s error=%s",
+                        exc,
+                    )
+                    await asyncio.sleep(5)
+
         if messaging is not None:
-            await messaging.connect()
-
-            async def _handle_job(payload: dict[str, Any]) -> None:
-                await app_service.start_run(
-                    payload["workflow_id"],
-                    inputs=payload.get("inputs") or {},
-                )
-
-            await messaging.start_consumer(_handle_job)
+            mq_start_task = asyncio.create_task(_start_messaging_resilient())
         if run_scheduler_loop:
             await app_scheduler.start()
         try:
@@ -75,6 +96,12 @@ def create_app(settings: Settings | None = None, *,
         finally:
             if run_scheduler_loop:
                 await app_scheduler.stop()
+            if mq_start_task is not None:
+                mq_start_task.cancel()
+                try:
+                    await mq_start_task
+                except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                    pass
             if messaging is not None:
                 await messaging.close()
             if service is None:

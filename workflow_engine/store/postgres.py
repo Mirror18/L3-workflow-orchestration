@@ -120,11 +120,33 @@ class PostgresStore(WorkflowStore):
     # ---------- Redis 幂等响应缓存（PG 精简表为真相源，Redis 仅加速） ----------
 
     async def _idem_cache(self) -> Any | None:
-        """惰性初始化 Redis 客户端；未配置/不可用返回 None（调用方走 PG，只告警）。"""
+        """惰性初始化 Redis 客户端；未配置/不可用返回 None（调用方走 PG，只告警）。
+
+        URL 取值优先级：环境变量 AICODING_REDIS_URL > Nacos common.yaml `aicoding.redis.url`。
+        """
         if self._redis_checked:
             return self._redis
         self._redis_checked = True
         url = os.environ.get("AICODING_REDIS_URL") or ""
+        if not url:
+            try:
+                import sys
+                from pathlib import Path as _Path
+
+                _root = str(_Path(__file__).resolve().parents[3])
+                if _root not in sys.path:
+                    sys.path.insert(0, _root)
+                from platform_bridge import nacos_config
+
+                url = nacos_config.get("aicoding.redis.url", "")
+            except Exception as exc:  # noqa: BLE001 - 显式降级
+                import logging
+
+                logging.getLogger(__name__).warning(
+                    "event=degrade component=l3_idem_cache reason=redis_config_unavailable "
+                    "fallback=pg_record error=%s", str(exc)[:200],
+                )
+                url = ""
         if not url:
             return None
         try:

@@ -138,6 +138,39 @@ _TOML_ENV_KEYS = {
 }
 
 
+_NACOS_L3_KEYS = {
+    "gateway_url": "aicoding.gateway-url",
+    "gateway_key": "aicoding.gateway-key",
+    "default_model": "aicoding.engine.default-model",
+    "agent_url": "aicoding.agent-url",
+    "request_timeout_seconds": "aicoding.engine.request-timeout-seconds",
+    "http_timeout_seconds": "aicoding.engine.http-timeout-seconds",
+    "default_retry_backoff_seconds": "aicoding.engine.default-retry-backoff-seconds",
+    "max_steps_per_run": "aicoding.engine.max-steps-per-run",
+}
+
+
+def _nacos_layer_values() -> dict[str, Any]:
+    """读取 Nacos l3.yaml 中已接入本层的字段（未配置 Nacos 返回空字典）。"""
+    if not os.environ.get("AICODING_NACOS_SERVER", "").strip():
+        return {}
+    import sys
+    from pathlib import Path as _Path
+
+    _root = str(_Path(__file__).resolve().parents[2])
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+    from platform_bridge import nacos_config
+
+    flat = nacos_config.load("l3-workflow")
+    out: dict[str, Any] = {}
+    for field, nkey in _NACOS_L3_KEYS.items():
+        val = flat.get(nkey)
+        if val is not None and val != "":
+            out[field] = val
+    return out
+
+
 def _load_toml(path: str | Path) -> dict[str, Any]:
     """读取 TOML 配置文件并返回扁平字典（支持 [server]/[database]/[services] 分组）。"""
     file_path = Path(path)
@@ -207,6 +240,10 @@ def load_settings(
         if raw not in (None, "") and field not in merged:
             merged[field] = raw
 
+    # Nacos l3.yaml：env 未设置时覆盖 TOML/.env 默认值（优先级 env > Nacos > TOML）
+    if env is None:
+        merged.update(_nacos_layer_values())
+
     for field, env_key in _TOML_ENV_KEYS.items():
         raw = environment.get(env_key)
         if raw is not None and raw != "":
@@ -224,6 +261,11 @@ def load_settings(
             merged["database_url"] = generic_url
     if not environment.get("AICODING_RABBITMQ_URL") and environment.get("AICODING_MQ_URL"):
         merged["mq_url"] = environment["AICODING_MQ_URL"]
+    # 微服务模式：未显式给出 MQ URL 时从 Nacos common.yaml 的 aicoding.rabbitmq.url 读取
+    if env is None and not merged.get("mq_url"):
+        nacos_url = _nacos_config_value("aicoding.rabbitmq.url")
+        if nacos_url:
+            merged["mq_url"] = nacos_url
 
     merged.update(overrides)
 
@@ -240,6 +282,19 @@ def load_settings(
         raise
     except Exception as exc:  # pydantic.ValidationError
         raise ConfigError(f"配置校验失败: {exc}") from exc
+
+
+def _nacos_config_value(key: str) -> str:
+    """从 Nacos 配置中心读取值（未配置 AICODING_NACOS_SERVER 时返回空串；拉取失败硬失败）。"""
+    import sys
+    from pathlib import Path as _Path
+
+    _root = str(_Path(__file__).resolve().parents[2])
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+    from platform_bridge import nacos_config
+
+    return nacos_config.get(key, "")
 
 
 def create_settings(**overrides: Any) -> Settings:
