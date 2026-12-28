@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Request
+from pydantic import ValidationError
 
 from workflow_engine.api.errors import bad_request, not_found
+from workflow_engine.api.schemas import CreateScheduleRequest
 from workflow_engine.scheduler.cron import ScheduleError
 
 router = APIRouter(prefix="/v1/schedules", tags=["schedules"])
@@ -20,16 +22,12 @@ def _scheduler(request: Request) -> Any:
 async def create_schedule(request: Request) -> Any:
     """注册定时调度：`{"workflow_id","cron_expr","inputs"}`。"""
     try:
-        body = await request.json()
-    except Exception:  # noqa: BLE001
-        return bad_request("请求体必须是 JSON 对象")
-    if not isinstance(body, dict):
-        return bad_request("请求体必须是 JSON 对象")
+        payload = CreateScheduleRequest.model_validate(await request.json())
+    except Exception as exc:  # noqa: BLE001
+        return bad_request("请求参数校验失败: " + (exc.errors()[0]["msg"] if hasattr(exc, "errors") else "请求体必须是 JSON 对象"))
 
-    workflow_id = body.get("workflow_id")
-    cron_expr = body.get("cron_expr")
-    if not workflow_id or not cron_expr:
-        return bad_request("workflow_id 与 cron_expr 必填")
+    workflow_id = payload.workflow_id
+    cron_expr = payload.cron_expr
 
     service = request.app.state.service
     if await service.get_workflow(workflow_id) is None:
@@ -37,9 +35,9 @@ async def create_schedule(request: Request) -> Any:
 
     try:
         record = await _scheduler(request).register(
-            workflow_id, cron_expr, inputs=body.get("inputs") or {},
-            schedule_id=body.get("schedule_id"),
-            is_active=bool(body.get("is_active", True)),
+            workflow_id, cron_expr, inputs=payload.inputs,
+            schedule_id=payload.schedule_id,
+            is_active=payload.is_active,
         )
     except ScheduleError as exc:
         return bad_request(str(exc))

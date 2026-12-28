@@ -90,9 +90,9 @@ def create_app(settings: Settings | None = None, *,
         description="Durable、可恢复、可审批的工作流编排服务（:8300）",
         lifespan=lifespan,
     )
-
-    install_fastapi_trace_middleware(app, layer="L3", service="l3-workflow")
-    # 微服务模式（AICODING_CORS_STANDALONE=false）下 CORS 收口到 api-gateway，避免双头
+    _traced_app = install_fastapi_trace_middleware(app, layer="L3", service="l3-workflow")
+    if _traced_app is not None:
+        app = _traced_app
     if os.environ.get("AICODING_CORS_STANDALONE", "true").lower() != "false":
         app.add_middleware(
             CORSMiddleware,

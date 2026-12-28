@@ -14,6 +14,13 @@ from workflow_engine.steps.base import (
 )
 from workflow_engine.trace import normalize_trace_id
 
+def _unwrap_payload(data):
+    """兼容统一包络与旧版原生响应（独立进程/部署场景无需额外 PYTHONPATH）。"""
+    if isinstance(data, dict) and {"code", "message", "data", "trace_id"}.issubset(data.keys()):
+        return data["data"]
+    return data
+
+
 
 def _build_messages(context: StepContext, variables: dict[str, Any]) -> list[dict[str, Any]]:
     """从 params 构造 OpenAI 兼容 messages 列表。"""
@@ -87,7 +94,7 @@ class LLMStepExecutor:
                 )
             raise error
 
-        data = response.json()
+        data = _unwrap_payload(response.json())
         choices = data.get("choices") or []
         content = ""
         if choices:

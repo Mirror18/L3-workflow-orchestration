@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Request
+from pydantic import ValidationError
 
 from workflow_engine.api.errors import bad_request, not_found
+from workflow_engine.api.schemas import StartRunRequest
 from workflow_engine.store.base import NotFoundError
 
 router = APIRouter(tags=["runs"])
@@ -23,20 +25,17 @@ async def start_run(workflow_id: str, request: Request) -> Any:
         body = await request.json()
     except Exception:  # noqa: BLE001 - 允许空请求体
         body = {}
-    if body is None:
-        body = {}
-    if not isinstance(body, dict):
-        return bad_request("请求体必须是 JSON 对象")
-    inputs = body.get("inputs") or {}
-    if not isinstance(inputs, dict):
-        return bad_request("inputs 必须是对象")
+    try:
+        payload = StartRunRequest.model_validate(body or {})
+    except ValidationError as exc:
+        return bad_request("请求参数校验失败: " + exc.errors()[0]["msg"])
 
     service = _service(request)
-    trace_id = body.get("trace_id") or request.headers.get("X-Trace-Id")
-    parent_span_id = request.headers.get("X-Parent-Span-Id") or body.get("parent_span_id")
+    trace_id = payload.trace_id or request.headers.get("X-Trace-Id")
+    parent_span_id = request.headers.get("X-Parent-Span-Id") or payload.parent_span_id
     try:
         run = await service.start_run(
-            workflow_id, inputs=inputs, trace_id=trace_id, parent_span_id=parent_span_id
+            workflow_id, inputs=payload.inputs, trace_id=trace_id, parent_span_id=parent_span_id
         )
     except NotFoundError as exc:
         return not_found(str(exc))

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+os.environ.setdefault("AICODING_SSRF_ALLOWED_HOSTS", "tool.test,example.com")
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 

@@ -37,6 +37,48 @@ async def _tool_add(args: dict[str, Any]) -> dict[str, Any]:
         raise StepExecutionError(f"add 工具参数非法: {exc}", retryable=False) from exc
 
 
+
+
+def _validate_public_url(url: str) -> None:
+    """SSRF 防护：拒绝私网/环回/保留地址与非 http(s) 协议。"""
+    import ipaddress, socket
+    from urllib.parse import urlparse
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise NonRetryableStepError(f"HTTP 工具仅允许 http/https: {parsed.scheme}")
+    import os
+    host = (parsed.hostname or "").lower()
+    allowed = {h.strip().lower() for h in os.environ.get("AICODING_SSRF_ALLOWED_HOSTS", "").split(",") if h.strip()}
+    if host in allowed:
+        return
+    if not host or host == "localhost" or host.endswith(".localhost") or host.endswith(".local") or parsed.username or parsed.password:
+        raise NonRetryableStepError(f"HTTP 工具禁止访问本地主机: {host}")
+    blocked = (
+        ipaddress.ip_network("10.0.0.0/8"), ipaddress.ip_network("127.0.0.0/8"),
+        ipaddress.ip_network("169.254.0.0/16"), ipaddress.ip_network("172.16.0.0/12"),
+        ipaddress.ip_network("192.168.0.0/16"), ipaddress.ip_network("100.64.0.0/10"),
+        ipaddress.ip_network("::1/128"), ipaddress.ip_network("fc00::/7"), ipaddress.ip_network("fe80::/10"),
+    )
+    def check(ip_str: str) -> None:
+        try:
+            ip = ipaddress.ip_address(ip_str)
+        except ValueError as exc:
+            raise NonRetryableStepError(f"无法识别的 IP: {ip_str}") from exc
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or any(ip in n for n in blocked):
+            raise NonRetryableStepError(f"SSRF 防护拒绝访问私网/保留地址: {host} -> {ip}")
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        check(host.strip("[]"))
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
+    except OSError as exc:
+        raise NonRetryableStepError(f"DNS 解析失败: {host}") from exc
+    for info in infos:
+        check(info[4][0])
+
+
 BUILTIN_TOOLS: dict[str, LocalTool] = {
     "echo": _tool_echo,
     "now": _tool_now,
@@ -136,6 +178,7 @@ class ToolStepExecutor:
         """执行 HTTP 工具调用。"""
         settings = context.settings
         url = render_value(params["url"], context.variables_for_expression())
+        _validate_public_url(url)
         method = str(params.get("method", "POST")).upper()
         headers = {
             "Content-Type": "application/json",

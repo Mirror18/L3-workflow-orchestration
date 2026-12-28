@@ -11,8 +11,10 @@ from platform_bridge.audit_client import from_request as _audit_from_request
 from typing import Any
 
 from fastapi import APIRouter, Request
+from pydantic import ValidationError
 
 from workflow_engine.api.errors import bad_request, conflict, not_found
+from workflow_engine.api.schemas import ApprovalRequest
 from workflow_engine.store.base import ConflictError, NotFoundError
 
 router = APIRouter(tags=["approvals"])
@@ -22,21 +24,17 @@ router = APIRouter(tags=["approvals"])
 async def submit_approval(run_id: str, step_id: str, request: Request) -> Any:
     """提交人工审批决策：`{"decision": "approve"|"reject", "comment": "", "approver": ""}`。"""
     try:
-        body = await request.json()
-    except Exception:  # noqa: BLE001
-        return bad_request("请求体必须是 JSON 对象")
-    if not isinstance(body, dict):
-        return bad_request("请求体必须是 JSON 对象")
+        payload = ApprovalRequest.model_validate(await request.json())
+    except Exception as exc:  # noqa: BLE001
+        return bad_request("请求参数校验失败: " + (exc.errors()[0]["msg"] if hasattr(exc, "errors") else "请求体必须是 JSON 对象"))
 
-    decision = body.get("decision")
-    if decision not in {"approve", "reject"}:
-        return bad_request("decision 必须是 approve 或 reject")
+    decision = payload.decision
 
     service = request.app.state.service
     try:
         run = await service.submit_approval(
             run_id, step_id, decision,
-            comment=body.get("comment"), approver=body.get("approver"),
+            comment=payload.comment, approver=payload.approver,
         )
     except NotFoundError as exc:
         return not_found(str(exc))
