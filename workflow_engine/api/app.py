@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import os
+
+import sys
+from pathlib import Path
+
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -75,19 +80,27 @@ def create_app(settings: Settings | None = None, *,
             if service is None:
                 await app_service.close()
 
+    _root = str(Path(__file__).resolve().parents[3])
+    if _root not in sys.path: sys.path.insert(0, _root)
+    from platform_bridge.log_config import install_fastapi_trace_middleware
+
     app = FastAPI(
         title="L3 工作流编排引擎",
         version="0.1.0",
         description="Durable、可恢复、可审批的工作流编排服务（:8300）",
         lifespan=lifespan,
     )
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+
+    install_fastapi_trace_middleware(app, layer="L3", service="l3-workflow")
+    # 微服务模式（AICODING_CORS_STANDALONE=false）下 CORS 收口到 api-gateway，避免双头
+    if os.environ.get("AICODING_CORS_STANDALONE", "true").lower() != "false":
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["*"],
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
     app.state.settings = resolved_settings
     app.state.service = app_service
     app.state.scheduler = app_scheduler

@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import os as _os, sys as _sys
+from pathlib import Path as _Path
+_root = str(_Path(__file__).resolve().parents[3])
+if _root not in _sys.path: _sys.path.insert(0, _root)
+from platform_bridge.audit_client import from_request as _audit_from_request
+
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -41,6 +47,7 @@ async def submit_approval(run_id: str, step_id: str, request: Request) -> Any:
     except Exception as exc:  # noqa: BLE001
         return bad_request(str(exc))
 
+    _audit_from_request(request, "l3.approval.submit", resource=f"{run_id}/{step_id}", detail={"decision": decision})
     return {
         "run_id": run.run_id,
         "step_id": step_id,
