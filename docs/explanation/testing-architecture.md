@@ -10,13 +10,13 @@
    - 每个步骤完成后的 Checkpoint 原子落库；
    - 进程被 `SIGKILL` 后重启用同一 PostgreSQL 测试 schema 恢复，已完成步骤不重跑、副作用工具通过幂等键复用结果。
 2. **真实存储、可控外部节点**：
-   - 存储统一使用真实 PostgreSQL `l3_test` schema（`asyncpg` 连接池，DDL 来源 `migrations/V1__init_schema.sql`）；
+   - 存储统一使用真实 PostgreSQL `l3_test` schema（`asyncpg` 连接池，DDL 来源 `migrations/V1–V4`）；
    - L1/L2/HTTP 工具通过 `httpx.MockTransport` 或注入 `tools` 字典替身模拟；
    - RabbitMQ 在测试中默认禁用（`AICODING_RABBITMQ_URL` / `AICODING_MQ_URL` 被清空），消息发布/定时入队用本地回调测试；
      生产 MQ 路径通过真实服务启动验证，不要求单元测试依赖 MQ。
 3. **CLI/HTTP/核心服务同契约**：同一套 `WorkflowService` 同时被解析器测试、执行器测试、API 测试、CLI 测试覆盖，
    外部行为通过 FastAPI `TestClient`/`CliRunner`/真实子进程验证。
-4. **隔离**：每用例前后 TRUNCATE 全部 6 张表；session 结束 DROP `l3_test`；Trace 写 `tmp_path`。
+4. **隔离**：每用例前后 TRUNCATE 全部 13 张表；session 结束 DROP `l3_test`；Trace 写 `tmp_path`。
 
 ## 2. 测试分层与标记
 
@@ -33,7 +33,7 @@
 ```text
 L3-workflow-orchestration/
 ├── pytest.ini
-├── migrations/V1__init_schema.sql     # 测试 schema l3_test 的 DDL 来源
+├── migrations/V1–V4*.sql              # 测试 schema l3_test 的 DDL 来源
 └── tests/
     ├── __init__.py
     ├── conftest.py                    # l3_test 建表/逐用例 TRUNCATE/session 删除；store、工厂、配置、Trace

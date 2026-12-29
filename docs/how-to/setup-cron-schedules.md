@@ -118,6 +118,6 @@ assert len(fired) == 1 and fired[0]["status"] == "COMPLETED"
 
 ## 7. 注意事项
 
-- 调度记录存在 `schedules` 表；PostgreSQL/SQLite 均可；
+- 调度记录存在 PostgreSQL `l3.schedules` 表；
 - 调度触发的运行与手动运行**完全等价**（同样有 checkpoint、Trace、幂等）；
 - 崩溃恢复后 `next_run_at` 仍保留在库中，重启会继续按计划触发。

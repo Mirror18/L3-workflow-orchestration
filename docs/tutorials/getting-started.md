@@ -1,7 +1,7 @@
 # 快速入门：运行第一个 Durable 工作流
 
 > Tutorial · 从零完成一次可持久化、可恢复、可审批的工作流执行。
-> 预计耗时 5 分钟。不需要 PostgreSQL、不需要 L1/L2 就绪。
+> 预计耗时 5 分钟。需要可用 PostgreSQL（`scripts/infra-up.sh` 提供），不需要 L1/L2 就绪。
 
 ---
 
@@ -13,7 +13,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-验证环境（SQLite 默认即可）：
+验证环境（需可用的 PostgreSQL；连接串来自 Nacos 或 `AICODING_L3_DATABASE_URL`）：
 
 ```bash
 .venv/bin/python -m workflow_engine check

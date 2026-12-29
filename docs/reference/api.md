@@ -22,7 +22,7 @@
 {
   "status": "ok",
   "layer": "L3",
-  "database": "sqlite",
+  "database": "postgresql",
   "trace_dir": "./traces"
 }
 ```

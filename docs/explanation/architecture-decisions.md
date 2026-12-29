@@ -43,7 +43,7 @@ engine/executor.py    ────────▶ engine/state_machine.py（纯�
       │                ───────▶ engine/recovery.py（读库分析）
       │                ───────▶ parser/（YAML/JSON + 表达式 + 模板）
       │                ───────▶ steps/（可插拔执行器，通过 StepContext 注入依赖）
-      │                ───────▶ store/（双驱动持久化）、trace.py、idempotency/
+      │                ───────▶ store/（PostgreSQL 持久化）、trace.py、idempotency/
       ▼
 models/（纯数据，零业务依赖）
 ```
@@ -81,7 +81,7 @@ models/（纯数据，零业务依赖）
 
 - **依赖显式注入**：`WorkflowService(settings, store=, trace_writer=, tools=)`、
   `WorkflowExecutor(store, trace_writer, settings, idempotency_manager, tools)`；
-  无模块级单例，测试可任意替换（SQLite 内存/临时文件、临时 Trace 目录）。
+  无模块级单例，测试可注入 PostgreSQL 测试 schema（`l3_test`）与临时 Trace 目录。
 - **HTTP 全可 stub**：`httpx.AsyncClient` 可注入 `StepContext.http_client`，
   L1/L2 调用在单测中全部用 `httpx.MockTransport` 拦截，零真实网络请求。
 - **可注入工具**：`WorkflowService(tools={"flaky": ...})` 注入失败/计数工具，
@@ -97,7 +97,7 @@ MVP 明确不做多 worker 调度（`BOUNDARY.md`）。当前实现的隐含前�
 
 1. 一次 run 只被一个执行上下文推进（无 run 级租约锁）；
 2. 调度轮询（`CronScheduler.tick`）在单进程内串行触发；
-3. SQLite 为单连接（串行化写），PostgreSQL 支持并发连接但仍无行锁保护同一 run。
+3. PostgreSQL 支持并发连接，但仍无行锁/租约保护同一 run（见 §5 的 `SELECT ... FOR UPDATE` 演进方向）。
 
 若要多副本：在 `resume`/`submit_approval` 前对 `workflow_runs` 行加
 `SELECT ... FOR UPDATE` 或引入 `lease_owner/lease_expires_at` 列即可；

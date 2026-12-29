@@ -23,7 +23,7 @@
   - 私有内部方法与变量：前缀 `_`
 - **无隐式全局状态**：Store、Service、Executor、TraceWriter 均作为依赖显式注入；严禁在模块级别创建带连接池或文件句柄的单例。
 - **外部依赖白名单**：
-  - 允许运行期依赖：`fastapi`, `uvicorn`, `httpx`, `pydantic`, `pyyaml`, `croniter`, `asyncpg`（SQLite 已退役）。
+  - 允许运行期依赖：`fastapi`, `uvicorn`, `httpx`, `pydantic`, `pyyaml`, `croniter`, `asyncpg`（SQLite 已退役，运行库统一 PostgreSQL）。
   - **严禁引入高层重型工作流/Agent 框架**：严禁引入 LangChain / LangGraph / Temporal / Prefect / Airflow / Celery。L3 的核心机制（Durable、状态机、重试、审批）必须自行构建以保证极简与透明度。
 - **错误处理规范**：
   - 统一 HTTP 错误结构：`{"error": {"message": str, "type": str, "code": str}}`；

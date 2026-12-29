@@ -7,7 +7,7 @@
 - [CLI 命令参考 (`wf`)](cli.md)：check/run/serve/resume/approve/export
 - [配置与环境变量参考](config.md)：全部配置项与校验规则
 - [配置示例（TOML 全项）](../config.example.toml)
-- [数据库设计（6 表 / 双 DDL / 索引 / Checkpoint 语义）](database-schema.md)
+- [数据库设计（13 表 / 迁移 / 索引 / Checkpoint 语义）](database-schema.md)
 
 ---
 

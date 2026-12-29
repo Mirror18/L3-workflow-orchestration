@@ -111,7 +111,7 @@
 3. 若命中 `WAITING_APPROVAL` 且审批待决 → 保持 `SUSPENDED` 并 `return`（**不重复发审批**）；
 4. 否则：**步骤前** `checkpoint(run, StepRun(status=RUNNING))`；
 5. 执行步骤（含超时与重试循环）；
-6. **步骤后** `checkpoint(run, StepRun(status=COMPLETED, output_json, next_step))
+6. **步骤后** `checkpoint(run, StepRun(status=COMPLETED, output_json, next_step))`（落库列 `input_summary`/`output_summary`）
    + 更新 context`。
 
 ```

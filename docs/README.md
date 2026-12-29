@@ -52,7 +52,7 @@
 - [HTTP REST API 契约与接口列表](reference/api.md)：`/v1/workflows`、`/v1/runs`、`/v1/approvals`、`/healthz`
 - [CLI 命令参考手册 (`wf`)](reference/cli.md)：`wf run`、`wf check`、`wf serve`、`wf resume`、`wf approve`
 - [配置示例](config.example.toml)：完整的 TOML 配置模版与注释说明
-- [数据库设计（6 表双 DDL / 索引 / Checkpoint 语义）](reference/database-schema.md)：SQLite 与 PostgreSQL 表结构、枚举与保留策略
+- [数据库设计（13 表 / 迁移 / Checkpoint 语义）](reference/database-schema.md)：PostgreSQL `l3` schema 表结构、索引、枚举与保留策略
 
 ---
 

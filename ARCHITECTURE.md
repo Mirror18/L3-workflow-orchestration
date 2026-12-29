@@ -179,23 +179,19 @@ StepRun 状态流转：
 
 ## 4. 存储模型与契约
 
-支持双存储驱动（统一满足 `WorkflowStore` 接口）：
-1. **PostgreSQL**（默认生产方案）：基于 `asyncpg`，具备事务与连接池；
-2. **SQLite 已彻底退役**：历史单文件实现已移除，测试与运行统一使用 PostgreSQL 测试 schema（`l3_test`）。
+单一存储驱动：**PostgreSQL**（`asyncpg` 连接池，schema `l3`，Flyway `migrations/V1–V4`）。
+历史 SQLite 实现已移除；测试与运行统一使用 PostgreSQL 测试 schema（`l3_test`）。
 
-### 核心表结构
+### 核心表结构（13 张表）
 
-完整的 6 表 DDL（PostgreSQL `JSONB`/`BOOLEAN` / `BIGSERIAL`）、
-索引现状、字段枚举与 Checkpoint 事务语义见 [`docs/reference/database-schema.md`](docs/reference/database-schema.md)。
+完整 DDL 与索引见 [`docs/reference/database-schema.md`](docs/reference/database-schema.md)（运行库已无 `jsonb` 列）。
 
-1. `workflows`：`id`, `name`, `version`, `spec_json`, `created_at`, `updated_at`
-2. `workflow_runs`：`run_id`, `workflow_id`, `workflow_name`, `status`, `context_json`, `current_step`, `error`, `trace_id`, `spec_json`, `created_at`, `started_at`, `finished_at`
-3. `step_runs`：`step_run_id`, `run_id`, `step_id`, `step_type`, `status`, `attempt`, `input_json`, `output_json`, `error`, `next_step`, `started_at`, `finished_at`
-4. `approvals`：`approval_id`, `run_id`, `step_id`, `title`, `prompt`, `payload_json`, `decision`, `comment`, `approver`, `created_at`, `resolved_at`
-5. `idempotency_records`：`idempotency_key`, `run_id`, `step_id`, `status`, `output_json`, `error`, `created_at`, `expires_at`
-6. `schedules`：`schedule_id`, `workflow_id`, `cron_expr`, `is_active`, `input_json`, `last_run_at`, `next_run_at`, `created_at`
+1. 定义域：`workflows`（`id/name/version/description/start_step`）、`workflow_metadata`、`workflow_nodes`、`workflow_edges`、`workflow_node_io`、`workflow_node_branches`
+2. 运行域：`workflow_runs`（`run_id/workflow_id/status/current_step/error/trace_id/…`）、`workflow_run_variables`（运行上下文键值表，替代 `context_json`）、`step_runs`（`input_summary`/`output_summary`）
+3. 治理域：`approvals`（`action_code`/`target_resource`/`reason`）、`approval_payload_items`、`idempotency_records`（响应缓存走 Redis，`cached_response` 可空）、`schedules`（`target_workflow_args`/`schedule_tag`）
 
-索引：仅 `idx_step_runs_run(step_runs.run_id)`。
+索引：`idx_step_runs_run`、`idx_workflow_nodes_wf`、`idx_workflow_edges_src`、`idx_workflow_branches_node`、`idx_workflow_run_vars_run`，
+唯一约束 `(workflow_id, node_name)`。
 
 ---
 

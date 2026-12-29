@@ -83,7 +83,7 @@ for run in await manager.detect_incomplete_runs():
 2. **副作用需幂等保护**：孤儿步骤会被重新执行；若该步骤有外部副作用，
    必须设置 `idempotency_key` 或 `params.idempotent`（默认已开启），
    否则可能重复调用。见 [`configure-idempotent-tool.md`](configure-idempotent-tool.md)。
-3. **DSL 快照优先**：恢复依据运行记录里保存的 `spec_json` 快照，
-   即使 `workflows` 表中的定义已被更新，也不会跳到不存在的步骤。
+3. **恢复读取当前定义**：`workflow_runs` 不保存 DSL 快照（V2 已删 `spec_json`），恢复时按 `workflow_id`
+   读取当前工作流定义；运行中更新定义前请确认步骤仍兼容（需快照语义时见 `explanation/persistence.md` §2）。
 4. **不要写入超过一次运行的并发恢复**：MVP 单进程无租约锁，
    同一 `run_id` 并行 `resume` 会产生竞争（生产需加锁）。

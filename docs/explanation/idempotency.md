@@ -174,7 +174,7 @@ L5 评测归因时不会把命中误判为"重复扣费"。
    若需要更强唯一性可在 `make_key` 上调长度。
 2. **过期清理未实现**：`expires_at` 字段已预留，但没有后台清理任务；
    长期运行需加 TTL 清理（如按 `created_at` 定期删除已完成记录）。
-3. **幂等作用域是"单 store"**：跨 L3 实例共享幂等性需共用同一 PostgreSQL
-   （SQLite 单机不适用多副本）。
+3. **幂等作用域是共享 PostgreSQL + Redis**：跨 L3 实例共享幂等性依赖同一 PG（`l3.idempotency_records`）与 Redis 响应缓存
+   （`aicoding:l3:idem:*`）；Redis 不可用时降级为仅 PG 记录并打 `event=degrade` 日志。
 4. **自定义本地工具默认也受幂等保护**：通过 `ToolStepExecutor(tools={...})` 注入的工具
    未显式声明"纯查询"时会写 `idempotency_records`，需要时可设 `idempotent: false`。

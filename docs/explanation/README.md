@@ -7,8 +7,8 @@
   - 执行循环与 Checkpoint 对齐、崩溃恢复的状态推断
   - 审批挂起/唤醒、重试与状态机的交互
 - [Durable 持久化与 Checkpoint 机制](persistence.md)
-  - 6 张表的模型与设计取舍（为何 run 自带 DSL 快照、为何 attempt 聚合一行）
-  - PostgreSQL + SQLite 双驱动的理由与差异处理
+  - 13 张表的关系化模型与设计取舍（上下文键值化、为何 attempt 聚合一行）
+  - PostgreSQL 单一驱动的迁移与事务语义
   - Checkpoint 原子性、崩溃现场推断、与 Trace 的分工
 - [幂等性设计与副作用防护模型](idempotency.md)
   - 幂等键生成规则（`run_id` + `step_id` + 参数摘要）
